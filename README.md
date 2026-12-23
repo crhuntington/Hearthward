@@ -1,19 +1,96 @@
-# Hearthward
+# Toft
 
-Post-sale engagement platform connecting real estate agents, mortgage lenders, and homeowners.
+Installable home-maintenance web app for homeowners and real estate agents. This repository now holds a Next.js App Router MVP backed by Supabase, with the original static prototypes preserved in `legacy/`.
 
-## Structure
+## What you can do
 
-- `app/index.html` — Multi-portal app prototype (homeowner app, agent portal, lender portal, admin). Open the file and use the demo login buttons.
-- `website/index.html` — Marketing website (Home, For Agents, For Lenders, For Homeowners, About).
+- Sign up or sign in with email and password as a homeowner or agent
+- Use **Try Demo Mode** on `/login` even before Supabase keys are configured
+- Complete first-login onboarding (home details + the 14 home systems)
+- Track tasks, mark them done, review history, manage systems, and add custom appliances
+- Invite homeowners from the agent portal and copy a `/signup?invite=<token>` link
 
-Both are single self-contained HTML files — no build step or dependencies.
+Billing and Stripe are intentionally deferred.
 
-## Run locally
+## Install on a phone
 
-Open either `index.html` in a browser.
+Toft is a Progressive Web App. After deploying over HTTPS:
 
-## Deploy with GitHub Pages
+- **Android Chrome:** open the site and use the **Install Toft** banner, or Chrome’s install prompt.
+- **iPhone Safari:** tap Share, then **Add to Home Screen**. The banner reminds you when Toft is not already running standalone.
 
-Settings → Pages → Deploy from branch → `main` / root. The site will be at
-`https://<username>.github.io/<repo>/website/` and the app at `/app/`.
+Home-screen icons live in `public/icons/` (`icon-192.png`, `icon-512.png`, maskable variants, and `apple-touch-icon.png`).
+
+## Local setup
+
+1. Install Node.js 20+.
+2. Copy environment variables:
+
+```bash
+cp .env.example .env.local
+```
+
+3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql` in the SQL editor.
+4. In Supabase Auth, enable Email provider. For the fastest local loop, you can disable email confirmation.
+5. Paste the project URL and anon key into `.env.local`.
+6. Install and run:
+
+```bash
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). If the keys are missing, use **Try Demo Mode**.
+
+## Scripts
+
+- `npm run dev` — local development
+- `npm run lint` — ESLint
+- `npm run build` — production build
+- `npm start` — production server on `0.0.0.0` and `PORT` (defaults to 3000)
+
+## Database migration
+
+The schema lives in `supabase/migrations/001_initial_schema.sql`. It is idempotent and enables Row Level Security on:
+
+- `profiles`
+- `homes`
+- `home_systems`
+- `maintenance_tasks`
+- `appliances`
+- `agent_invites`
+
+A trigger creates a `profiles` row when a user signs up. Invite preview and acceptance use the SQL functions `get_invite_by_token` and `accept_agent_invite`.
+
+## Environment variables
+
+| Name | Required | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | For real accounts | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | For real accounts | Browser-safe anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Optional for MVP | Server-only key reserved for future admin work |
+| `NEXT_PUBLIC_APP_URL` | Recommended | Public app URL, e.g. `https://toft.onrender.com` |
+
+Demo mode does not need these values.
+
+## Deploy on Render
+
+Create a **Web Service** from this GitHub repo:
+
+- Runtime: Node
+- Build command: `npm ci && npm run build`
+- Start command: `npm start`
+- Health check path: `/login`
+
+Set the environment variables above in the Render dashboard. `npm start` binds to `0.0.0.0` and honors Render’s `PORT`.
+
+A Blueprint is included at `render.yaml` if you prefer Infrastructure as Code.
+
+After the first deploy, set `NEXT_PUBLIC_APP_URL` to the Render URL and add that origin to the Supabase Auth redirect allow list.
+
+## Legacy prototypes
+
+- `legacy/toft-app.html` — Oct 13 Toft app prototype
+- `legacy/toft-onboarding.html` — Oct 28 first-login onboarding
+- `legacy/hearthward-app.html` and `legacy/hearthward-app-alt.html` — earlier Hearthward static files from this repo
+- `legacy/developer-handoff.md` — Dec 23 handoff notes
