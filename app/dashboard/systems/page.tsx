@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
+import { Field, inputClass } from "@/components/Field";
 import { PageHeader } from "@/components/PageHeader";
 import { Toggle } from "@/components/Toggle";
 import { APPLIANCE_CATEGORIES, SYSTEM_CATEGORIES } from "@/lib/catalog";
@@ -136,11 +137,23 @@ function SystemEditor({
       <form onSubmit={submit} className="w-full max-w-lg rounded-t-2xl bg-offwhite p-5">
         <h2 className="text-lg font-semibold">{system.name}</h2>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <input className="h-11 rounded-xl border border-black/10 bg-white px-3 text-sm" placeholder="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} />
-          <input className="h-11 rounded-xl border border-black/10 bg-white px-3 text-sm" placeholder="Model" value={model} onChange={(e) => setModel(e.target.value)} />
+          <Field label="Brand">
+            <input className={inputClass} value={brand} onChange={(e) => setBrand(e.target.value)} />
+          </Field>
+          <Field label="Model">
+            <input className={inputClass} value={model} onChange={(e) => setModel(e.target.value)} />
+          </Field>
         </div>
-        <input className="mt-2 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" placeholder="Install year" value={year} onChange={(e) => setYear(e.target.value)} />
-        <textarea className="mt-2 min-h-20 w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm" placeholder="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <div className="mt-2">
+          <Field label="Install year">
+            <input className={inputClass} value={year} onChange={(e) => setYear(e.target.value)} />
+          </Field>
+        </div>
+        <div className="mt-2">
+          <Field label="Notes">
+            <textarea className="min-h-20 w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-base" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
+        </div>
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={onClose} className="flex-1 rounded-xl bg-white py-3 text-sm font-semibold">Cancel</button>
           <button type="submit" disabled={busy} className="flex-1 rounded-xl bg-terracotta py-3 text-sm font-semibold text-white">
@@ -193,31 +206,43 @@ function ApplianceForm({
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-0 sm:p-6">
-      <form onSubmit={submit} className="mx-auto min-h-full w-full max-w-lg bg-offwhite p-5 sm:min-h-0 sm:rounded-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40">
+      <form onSubmit={submit} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-offwhite p-5">
         <h2 className="text-lg font-semibold">Add custom appliance</h2>
-        <input className="mt-3 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" placeholder="Appliance name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <select className="mt-2 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
-          {APPLIANCE_CATEGORIES.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <input className="h-11 rounded-xl border border-black/10 bg-white px-3 text-sm" placeholder="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} />
-          <input className="h-11 rounded-xl border border-black/10 bg-white px-3 text-sm" placeholder="Model" value={model} onChange={(e) => setModel(e.target.value)} />
+        <div className="mt-3 space-y-2">
+          <Field label="Appliance name">
+            <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} required />
+          </Field>
+          <Field label="Category">
+            <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>
+              {APPLIANCE_CATEGORIES.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Brand">
+              <input className={inputClass} value={brand} onChange={(e) => setBrand(e.target.value)} />
+            </Field>
+            <Field label="Model">
+              <input className={inputClass} value={model} onChange={(e) => setModel(e.target.value)} />
+            </Field>
+          </div>
+          <Field label="Serial number">
+            <input className={inputClass} value={serial} onChange={(e) => setSerial(e.target.value)} />
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Purchase date">
+              <input type="date" className={inputClass} value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
+            </Field>
+            <Field label="Warranty expiry">
+              <input type="date" className={inputClass} value={warranty} onChange={(e) => setWarranty(e.target.value)} />
+            </Field>
+          </div>
+          <Field label="Notes">
+            <textarea className="min-h-20 w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-base" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
         </div>
-        <input className="mt-2 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" placeholder="Serial number" value={serial} onChange={(e) => setSerial(e.target.value)} />
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <label className="text-xs font-medium">
-            Purchase date
-            <input type="date" className="mt-1 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
-          </label>
-          <label className="text-xs font-medium">
-            Warranty expiry
-            <input type="date" className="mt-1 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" value={warranty} onChange={(e) => setWarranty(e.target.value)} />
-          </label>
-        </div>
-        <textarea className="mt-2 min-h-20 w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-sm" placeholder="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={onClose} className="flex-1 rounded-xl bg-white py-3 text-sm font-semibold">Cancel</button>
           <button type="submit" disabled={busy} className="flex-1 rounded-xl bg-terracotta py-3 text-sm font-semibold text-white">

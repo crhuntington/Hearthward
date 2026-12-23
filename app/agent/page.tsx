@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { Field, inputClass } from "@/components/Field";
 import { PageHeader } from "@/components/PageHeader";
 import { createAgentInvite, loadAgentBundle } from "@/lib/data";
 import type { AgentBundle, AgentInvite } from "@/lib/types";
@@ -151,9 +152,17 @@ function InviteForm({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40">
       <form onSubmit={submit} className="w-full max-w-lg rounded-t-2xl bg-offwhite p-5">
         <h2 className="text-lg font-semibold">Add client / create invite</h2>
-        <input className="mt-3 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" placeholder="Homeowner name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <input className="mt-2 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" type="email" placeholder="Homeowner email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <input className="mt-2 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" placeholder="Home address" value={address} onChange={(e) => setAddress(e.target.value)} />
+        <div className="mt-3 space-y-2">
+          <Field label="Homeowner name">
+            <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} required />
+          </Field>
+          <Field label="Homeowner email">
+            <input className={inputClass} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </Field>
+          <Field label="Home address">
+            <input className={inputClass} value={address} onChange={(e) => setAddress(e.target.value)} />
+          </Field>
+        </div>
         {error ? <p className="mt-2 text-sm text-[#993C1D]">{error}</p> : null}
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={onClose} className="flex-1 rounded-xl bg-white py-3 text-sm font-semibold">

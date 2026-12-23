@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
-import { destinationForProfile, enterDemo, signInWithPassword } from "@/lib/data";
+import { destinationForProfile, enterDemo, getSessionInfo, signInWithPassword } from "@/lib/data";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export default function LoginPage() {
@@ -15,6 +15,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    getSessionInfo().then((session) => {
+      if (session.profile) router.replace(destinationForProfile(session.profile));
+    });
+  }, [router]);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();

@@ -107,7 +107,7 @@ function AddTaskSheet({
 }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [systemId, setSystemId] = useState(systems[0]?.id ?? "");
+  const [systemId, setSystemId] = useState("");
   const [dueDate, setDueDate] = useState(todayISO());
   const [frequency, setFrequency] = useState("Annually");
   const [busy, setBusy] = useState(false);
@@ -146,6 +146,7 @@ function AddTaskSheet({
         <label className="mt-3 block text-xs font-medium">
           System
           <select className="mt-1 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" value={systemId} onChange={(e) => setSystemId(e.target.value)}>
+            <option value="">Custom / no system</option>
             {systems.map((system) => (
               <option key={system.id} value={system.id}>
                 {system.name}

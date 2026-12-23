@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
-import { previewInvite, signUpWithPassword } from "@/lib/data";
+import { destinationForProfile, getSessionInfo, previewInvite, signUpWithPassword } from "@/lib/data";
 import { setPendingInviteToken } from "@/lib/demo-store";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { InvitePreview } from "@/lib/types";
@@ -30,6 +30,12 @@ function SignupForm() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    getSessionInfo().then((session) => {
+      if (session.profile) router.replace(destinationForProfile(session.profile));
+    });
+  }, [router]);
 
   useEffect(() => {
     if (!inviteToken) return;

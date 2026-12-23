@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const DISMISS_KEY = "toft.install.dismissed";
@@ -26,11 +25,9 @@ function isIosSafari() {
 }
 
 export function InstallBanner() {
-  const pathname = usePathname();
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [iosHint, setIosHint] = useState(false);
   const [visible, setVisible] = useState(false);
-  const aboveTabBar = pathname.startsWith("/dashboard") || pathname.startsWith("/agent");
 
   useEffect(() => {
     if (isStandalone() || window.localStorage.getItem(DISMISS_KEY) === "1") return;
@@ -66,13 +63,7 @@ export function InstallBanner() {
   if (!visible) return null;
 
   return (
-    <div
-      className={`pointer-events-none fixed inset-x-0 z-40 px-3 ${
-        aboveTabBar
-          ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))]"
-          : "bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]"
-      }`}
-    >
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top,0px))] z-40 px-3">
       <div className="pointer-events-auto mx-auto flex max-w-lg items-start gap-3 rounded-2xl border border-black/10 bg-white p-3 shadow-lg">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icons/icon-192.png" alt="" className="h-11 w-11 rounded-xl" />

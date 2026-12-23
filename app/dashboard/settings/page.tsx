@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Field, inputClass } from "@/components/Field";
 import { PageHeader } from "@/components/PageHeader";
 import { signOutEverywhere, updateHome, updateProfile } from "@/lib/data";
 import { useHomeowner } from "@/lib/useHomeowner";
@@ -73,21 +74,39 @@ export default function SettingsPage() {
       <form onSubmit={onSubmit} className="space-y-3 px-4 py-4">
         <section className="space-y-2 rounded-2xl bg-white p-4">
           <h2 className="text-sm font-semibold">Account</h2>
-          <input className="h-11 w-full rounded-xl border border-black/10 bg-offwhite px-3 text-sm" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Full name" />
-          <input className="h-11 w-full rounded-xl border border-black/10 bg-offwhite px-3 text-sm" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone" />
+          <Field label="Full name">
+            <input className={`${inputClass} bg-offwhite`} value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          </Field>
+          <Field label="Phone">
+            <input className={`${inputClass} bg-offwhite`} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </Field>
         </section>
         <section className="space-y-2 rounded-2xl bg-white p-4">
           <h2 className="text-sm font-semibold">Home</h2>
-          <input className="h-11 w-full rounded-xl border border-black/10 bg-offwhite px-3 text-sm" value={homeName} onChange={(e) => setHomeName(e.target.value)} placeholder="Home name" />
-          <input className="h-11 w-full rounded-xl border border-black/10 bg-offwhite px-3 text-sm" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Address" />
+          <Field label="Home name">
+            <input className={`${inputClass} bg-offwhite`} value={homeName} onChange={(e) => setHomeName(e.target.value)} />
+          </Field>
+          <Field label="Address">
+            <input className={`${inputClass} bg-offwhite`} value={address} onChange={(e) => setAddress(e.target.value)} />
+          </Field>
           <div className="grid grid-cols-2 gap-2">
-            <input className="h-11 rounded-xl border border-black/10 bg-offwhite px-3 text-sm" value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" />
-            <input className="h-11 rounded-xl border border-black/10 bg-offwhite px-3 text-sm" value={state} onChange={(e) => setState(e.target.value)} placeholder="State" />
+            <Field label="City">
+              <input className={`${inputClass} bg-offwhite`} value={city} onChange={(e) => setCity(e.target.value)} />
+            </Field>
+            <Field label="State">
+              <input className={`${inputClass} bg-offwhite`} value={state} onChange={(e) => setState(e.target.value)} />
+            </Field>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <input className="h-11 rounded-xl border border-black/10 bg-offwhite px-3 text-sm" value={zip} onChange={(e) => setZip(e.target.value)} placeholder="ZIP" />
-            <input className="h-11 rounded-xl border border-black/10 bg-offwhite px-3 text-sm" value={yearBuilt} onChange={(e) => setYearBuilt(e.target.value)} placeholder="Year" />
-            <input className="h-11 rounded-xl border border-black/10 bg-offwhite px-3 text-sm" value={sqft} onChange={(e) => setSqft(e.target.value)} placeholder="Sq ft" />
+            <Field label="ZIP">
+              <input className={`${inputClass} bg-offwhite`} value={zip} onChange={(e) => setZip(e.target.value)} />
+            </Field>
+            <Field label="Year">
+              <input className={`${inputClass} bg-offwhite`} value={yearBuilt} onChange={(e) => setYearBuilt(e.target.value)} />
+            </Field>
+            <Field label="Sq ft">
+              <input className={`${inputClass} bg-offwhite`} value={sqft} onChange={(e) => setSqft(e.target.value)} />
+            </Field>
           </div>
         </section>
         {saved ? <p className="text-sm text-[#3B6D11]">Saved.</p> : null}

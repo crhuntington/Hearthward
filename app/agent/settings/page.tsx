@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Field, inputClass } from "@/components/Field";
 import { PageHeader } from "@/components/PageHeader";
 import { loadAgentBundle, signOutEverywhere, updateProfile } from "@/lib/data";
 import type { Profile } from "@/lib/types";
@@ -40,9 +41,15 @@ export default function AgentSettingsPage() {
     <div>
       <PageHeader title="Profile" subtitle={profile.email ?? "Agent account"} />
       <form onSubmit={onSubmit} className="space-y-3 px-4 py-4">
-        <input className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Full name" />
-        <input className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Brokerage" />
-        <input className="h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone" />
+        <Field label="Full name">
+          <input className={inputClass} value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        </Field>
+        <Field label="Brokerage">
+          <input className={inputClass} value={company} onChange={(e) => setCompany(e.target.value)} />
+        </Field>
+        <Field label="Phone">
+          <input className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </Field>
         {saved ? <p className="text-sm text-[#3B6D11]">Saved.</p> : null}
         <button type="submit" className="w-full rounded-xl bg-terracotta py-3 text-sm font-semibold text-white">
           Save changes
