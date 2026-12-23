@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DesktopStage } from "@/components/DesktopStage";
 import { InstallModal } from "@/components/InstallPanel";
@@ -32,6 +32,11 @@ export function HomeownerApp() {
   const [tab, setTab] = useState<Tab>("home");
   const [sheet, setSheet] = useState<null | { kind: string; payload?: unknown }>(null);
   const [installOpen, setInstallOpen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [tab]);
 
   if (error) return <p style={{ padding: 20, color: "#993C1D" }}>{error}</p>;
   if (!bundle) return <p style={{ padding: 20, color: "#8C8478" }}>Loading your home…</p>;
@@ -51,7 +56,7 @@ export function HomeownerApp() {
   return (
     <DesktopStage>
       <div className="phone-app">
-        <div className="scroll">
+        <div className="scroll" ref={scrollRef}>
           {tab === "home" ? (
             <HomeTab
               firstName={firstName}

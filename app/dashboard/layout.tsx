@@ -7,10 +7,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <AuthGate allow={["homeowner"]}>
       {() => (
-        <>
+        <div className="toft-app-frame">
           <DemoBanner />
           {children}
-        </>
+        </div>
       )}
     </AuthGate>
   );

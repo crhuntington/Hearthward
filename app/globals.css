@@ -28,6 +28,18 @@ body {
   color: var(--ink);
 }
 
+.toft-app-frame {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.toft-app-frame .toft-stage {
+  flex: 1;
+  min-height: 0;
+}
+
 body {
   font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   padding-left: env(safe-area-inset-left, 0px);
@@ -68,14 +80,16 @@ button {
 
 /* Real-device shell: no fake phone bezel on phones. */
 .toft-stage {
-  min-height: 100dvh;
+  min-height: 100%;
+  height: 100%;
   background: #f7f4ef;
 }
 
 .phone-app {
   position: relative;
   width: 100%;
-  min-height: 100dvh;
+  height: 100%;
+  min-height: 0;
   background: #f7f4ef;
   display: flex;
   flex-direction: column;
@@ -221,6 +235,9 @@ button {
   .agent-portal,
   .lender-portal {
     flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    overflow: auto;
   }
 
   .agent-sidebar,
