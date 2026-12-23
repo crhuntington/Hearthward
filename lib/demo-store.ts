@@ -1,14 +1,19 @@
 import { HOME_SYSTEMS, templatesForSystems } from "@/lib/catalog";
 import { addDays, withComputedStatus } from "@/lib/dates";
 import { createId, createInviteToken } from "@/lib/ids";
+import { TRUSTED_PARTNERS } from "@/lib/partners";
 import type {
   AgentClient,
   AgentInvite,
   Appliance,
+  Broadcast,
+  DemoRole,
   DemoState,
   Home,
   HomeSystem,
+  Inquiry,
   MaintenanceTask,
+  MessageThread,
   Profile,
 } from "@/lib/types";
 
@@ -18,6 +23,100 @@ const INVITE_KEY = "toft.pendingInvite";
 
 function nowISO() {
   return new Date().toISOString();
+}
+
+const DEFAULT_POSTS = [
+  {
+    id: "post-1",
+    text: "Spring market update — Inventory up 18% vs last year. Your home is sitting at ~$487k. Great time to check your equity.",
+    time: "2 days ago",
+  },
+];
+
+function seedMessages(): MessageThread[] {
+  return [
+    {
+      id: "msg-sc",
+      name: "Sarah Chen",
+      initials: "SC",
+      preview: "Auto-filled refinance inquiry: 123 Maple St...",
+      type: "refinance",
+      unread: true,
+      messages: [
+        {
+          from: "them",
+          body: "Hi James — Toft filled this in for me. Value $487,200, balance $300,000, equity $187,200, rate 4.875%. Can we talk refinance options?",
+          at: "Today 9:30 AM",
+        },
+      ],
+    },
+    {
+      id: "msg-mr",
+      name: "Mike Rodriguez",
+      initials: "MR",
+      preview: "Viewed home value trends 4x this week...",
+      type: "sell",
+      unread: true,
+      messages: [{ from: "them", body: "I've been watching the value tab. Is this a good time to list?", at: "Today 7:12 AM" }],
+    },
+    {
+      id: "msg-jl",
+      name: "Jennifer Liu",
+      initials: "JL",
+      preview: "Hi James, I need a licensed plumber...",
+      type: "contractor",
+      unread: false,
+      messages: [
+        { from: "them", body: "Hi James, I need a licensed plumber for the water heater.", at: "Yesterday 2:44 PM" },
+        { from: "me", body: "Try Flow Pro Plumbing — they're on your Partners tab with a Toft discount.", at: "Yesterday 3:10 PM" },
+      ],
+    },
+  ];
+}
+
+function seedBroadcasts(): Broadcast[] {
+  return [
+    {
+      id: "bc-1",
+      title: "Spring market update",
+      body: "Inventory is up 18% versus last year. Happy to walk through what that means for your equity.",
+      audience: "All clients",
+      status: "sent",
+      created_at: nowISO(),
+    },
+  ];
+}
+
+function seedInquiries(): Inquiry[] {
+  return [
+    {
+      id: "inq-1",
+      name: "Sarah Chen",
+      initials: "SC",
+      type: "Refinance",
+      detail: "Auto-filled inquiry · $487,200 value · 4.875% rate · $187,200 equity",
+      status: "new",
+      created_at: nowISO(),
+    },
+    {
+      id: "inq-2",
+      name: "Mike Rodriguez",
+      initials: "MR",
+      type: "Cash-out Refi",
+      detail: "Auto-filled inquiry · $632,000 value · 6.25% rate · $245,000 equity",
+      status: "contacted",
+      created_at: nowISO(),
+    },
+    {
+      id: "inq-3",
+      name: "Jennifer Liu",
+      initials: "JL",
+      type: "HELOC",
+      detail: "Viewed equity calculator 8 times this month",
+      status: "new",
+      created_at: nowISO(),
+    },
+  ];
 }
 
 function seedHomeowner(): DemoState {
@@ -56,6 +155,19 @@ function seedHomeowner(): DemoState {
     sqft: 2340,
     home_type: "Single family",
     created_at: nowISO(),
+    estimated_value: 487200,
+    purchase_price: 399000,
+    mortgage_balance: 300000,
+    interest_rate: 4.875,
+    monthly_payment: 1584,
+    bedrooms: 4,
+    bathrooms: 2.5,
+    lot_size: "0.18 acres",
+    lender_name: "First National Bank",
+    loan_term: 30,
+    origination_date: "March 15, 2019",
+    property_tax: 2440,
+    insurance: 1044,
   };
 
   const enabled = new Set(
@@ -94,6 +206,7 @@ function seedHomeowner(): DemoState {
       status: "upcoming",
       completed_at: null,
       completed_notes: null,
+      completed_cost: null,
       created_at: nowISO(),
     });
   });
@@ -111,6 +224,7 @@ function seedHomeowner(): DemoState {
       status: "completed",
       completed_at: addDays(-18) + "T15:00:00.000Z",
       completed_notes: "Used a MERV-11 filter from the garage shelf.",
+      completed_cost: 28,
       created_at: nowISO(),
     }),
   );
@@ -141,10 +255,16 @@ function seedHomeowner(): DemoState {
     invites: [],
     clients: [],
     agent,
+    partners: TRUSTED_PARTNERS,
+    posts: DEFAULT_POSTS,
+    messages: seedMessages(),
+    broadcasts: seedBroadcasts(),
+    inquiries: [],
   };
 }
 
 function seedAgent(): DemoState {
+  const homeowner = seedHomeowner();
   const profile: Profile = {
     id: "demo-agent",
     email: "james@monroerealty.com",
@@ -156,17 +276,7 @@ function seedAgent(): DemoState {
     created_at: nowISO(),
   };
 
-  const sarah: Profile = {
-    id: "demo-homeowner",
-    email: "sarah@email.com",
-    full_name: "Sarah Chen",
-    role: "homeowner",
-    company: null,
-    phone: "801-555-0148",
-    onboarding_completed: true,
-    created_at: nowISO(),
-  };
-
+  const sarah: Profile = homeowner.profile;
   const mike: Profile = {
     id: "demo-homeowner-2",
     email: "mike.r@email.com",
@@ -179,23 +289,7 @@ function seedAgent(): DemoState {
   };
 
   const clients: AgentClient[] = [
-    {
-      owner: sarah,
-      home: {
-        id: "demo-home",
-        owner_id: sarah.id,
-        agent_id: profile.id,
-        name: "The Maple House",
-        address: "123 Maple Street",
-        city: "Salt Lake City",
-        state: "UT",
-        zip: "84105",
-        year_built: 1998,
-        sqft: 2340,
-        home_type: "Single family",
-        created_at: nowISO(),
-      },
-    },
+    { owner: sarah, home: homeowner.home! },
     {
       owner: mike,
       home: {
@@ -211,6 +305,11 @@ function seedAgent(): DemoState {
         sqft: 1980,
         home_type: "Single family",
         created_at: nowISO(),
+        estimated_value: 632000,
+        purchase_price: 510000,
+        mortgage_balance: 387000,
+        interest_rate: 6.25,
+        monthly_payment: 2380,
       },
     },
   ];
@@ -238,7 +337,56 @@ function seedAgent(): DemoState {
     invites,
     clients,
     agent: profile,
+    partners: TRUSTED_PARTNERS,
+    posts: DEFAULT_POSTS,
+    messages: seedMessages(),
+    broadcasts: seedBroadcasts(),
+    inquiries: [],
   };
+}
+
+function seedLender(): DemoState {
+  const agent = seedAgent();
+  const profile: Profile = {
+    id: "demo-lender",
+    email: "rachel@firstnational.com",
+    full_name: "Rachel Barnes",
+    role: "lender",
+    company: "First National Bank",
+    phone: "801-555-0294",
+    onboarding_completed: true,
+    created_at: nowISO(),
+  };
+
+  return {
+    ...agent,
+    role: "lender",
+    profile,
+    inquiries: seedInquiries(),
+    messages: [
+      {
+        id: "msg-sc-l",
+        name: "Sarah Chen",
+        initials: "SC",
+        preview: "Auto-filled refinance inquiry",
+        type: "refinance",
+        unread: true,
+        messages: [
+          {
+            from: "them",
+            body: "Value $487,200 · balance $300,000 · equity $187,200 · rate 4.875%. I'd like a refinance quote.",
+            at: "Today 9:32 AM",
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function seedFor(role: DemoRole): DemoState {
+  if (role === "agent") return seedAgent();
+  if (role === "lender") return seedLender();
+  return seedHomeowner();
 }
 
 export function isDemoSession(): boolean {
@@ -246,19 +394,23 @@ export function isDemoSession(): boolean {
   return Boolean(window.localStorage.getItem(SESSION_KEY));
 }
 
-export function getDemoRole(): "homeowner" | "agent" | null {
+export function getDemoRole(): DemoRole | null {
   if (typeof window === "undefined") return null;
   const value = window.localStorage.getItem(SESSION_KEY);
-  if (value === "homeowner" || value === "agent") return value;
+  if (value === "homeowner" || value === "agent" || value === "lender") return value;
   return null;
 }
 
-export function startDemoSession(role: "homeowner" | "agent") {
+export function startDemoSession(role: DemoRole) {
   window.localStorage.setItem(SESSION_KEY, role);
   const existing = readRaw();
   if (!existing || existing.role !== role) {
-    writeState(role === "agent" ? seedAgent() : seedHomeowner());
+    writeState(seedFor(role));
   }
+}
+
+export function switchDemoRole(role: DemoRole) {
+  startDemoSession(role);
 }
 
 export function clearDemoSession() {
@@ -270,14 +422,11 @@ export function readDemoState(): DemoState | null {
   if (!role) return null;
   const state = readRaw();
   if (!state || state.role !== role) {
-    const seeded = role === "agent" ? seedAgent() : seedHomeowner();
+    const seeded = seedFor(role);
     writeState(seeded);
     return seeded;
   }
-  return {
-    ...state,
-    tasks: state.tasks.map((task) => withComputedStatus(task)),
-  };
+  return hydrate(state);
 }
 
 export function writeDemoState(state: DemoState) {
@@ -286,7 +435,7 @@ export function writeDemoState(state: DemoState) {
 
 export function resetDemoState() {
   const role = getDemoRole() ?? "homeowner";
-  writeState(role === "agent" ? seedAgent() : seedHomeowner());
+  writeState(seedFor(role));
 }
 
 export function setPendingInviteToken(token: string | null) {
@@ -308,6 +457,20 @@ export function lookupDemoInvite(token: string) {
     ...invite,
     agent_name: agentState.profile.full_name,
     agent_company: agentState.profile.company,
+  };
+}
+
+function hydrate(state: DemoState): DemoState {
+  const seeded = seedFor(state.role);
+  return {
+    ...seeded,
+    ...state,
+    partners: state.partners?.length ? state.partners : seeded.partners,
+    posts: state.posts?.length ? state.posts : seeded.posts,
+    messages: state.messages?.length ? state.messages : seeded.messages,
+    broadcasts: state.broadcasts ?? seeded.broadcasts,
+    inquiries: state.inquiries ?? seeded.inquiries,
+    tasks: (state.tasks ?? []).map((task) => withComputedStatus(task)),
   };
 }
 

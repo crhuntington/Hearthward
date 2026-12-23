@@ -1,14 +1,15 @@
 # Toft
 
-Installable home-maintenance web app for homeowners and real estate agents. This repository now holds a Next.js App Router MVP backed by Supabase, with the original static prototypes preserved in `legacy/`.
+Installable home app for homeowners, agents, and lenders. This repository holds a Next.js App Router app backed by Supabase, with the original static prototypes preserved in `legacy/`.
 
 ## What you can do
 
-- Sign up or sign in with email and password as a homeowner or agent
-- Use **Try Demo Mode** on `/login` even before Supabase keys are configured
-- Complete first-login onboarding (home details + the 14 home systems)
-- Track tasks, mark them done, review history, manage systems, and add custom appliances
-- Invite homeowners from the agent portal and copy a `/signup?invite=<token>` link
+- Sign up or sign in as a homeowner, agent, or lender
+- Use **Demo: Homeowner / Agent / Lender** on `/login` even before Supabase keys are configured
+- Complete first-login onboarding (home details, 14 systems, mortgage, install)
+- Use the full Home, Maintenance, Value, Partners, and Profile tabs
+- Invite homeowners from the agent portal with a `/signup?invite=<token>` link and QR code
+- Scan `/install` or the desktop QR panel to open Toft on a phone
 
 Billing and Stripe are intentionally deferred.
 
@@ -30,7 +31,7 @@ Home-screen icons live in `public/icons/` (`icon-192.png`, `icon-512.png`, maska
 cp .env.example .env.local
 ```
 
-3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql` in the SQL editor.
+3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `supabase/migrations/002_full_app_schema.sql`, in the SQL editor.
 4. In Supabase Auth, enable Email provider. For the fastest local loop, you can disable email confirmation.
 5. Paste the project URL and anon key into `.env.local`.
 6. Install and run:
@@ -51,7 +52,7 @@ Open [http://localhost:3000](http://localhost:3000). If the keys are missing, us
 
 ## Database migration
 
-The schema lives in `supabase/migrations/001_initial_schema.sql`. It is idempotent and enables Row Level Security on:
+The schema lives in `supabase/migrations/001_initial_schema.sql` and `supabase/migrations/002_full_app_schema.sql`. Both files are idempotent. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
 
 - `profiles`
 - `homes`

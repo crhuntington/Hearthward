@@ -2,6 +2,7 @@ export type Role = "homeowner" | "agent" | "lender";
 export type TaskStatus = "upcoming" | "due" | "overdue" | "completed";
 export type InviteStatus = "pending" | "accepted";
 export type AppMode = "demo" | "supabase";
+export type DemoRole = "homeowner" | "agent" | "lender";
 
 export type Profile = {
   id: string;
@@ -27,6 +28,19 @@ export type Home = {
   sqft: number | null;
   home_type: string | null;
   created_at: string;
+  estimated_value?: number | null;
+  purchase_price?: number | null;
+  mortgage_balance?: number | null;
+  interest_rate?: number | null;
+  monthly_payment?: number | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  lot_size?: string | null;
+  lender_name?: string | null;
+  loan_term?: number | null;
+  origination_date?: string | null;
+  property_tax?: number | null;
+  insurance?: number | null;
 };
 
 export type HomeSystem = {
@@ -56,6 +70,7 @@ export type MaintenanceTask = {
   status: TaskStatus;
   completed_at: string | null;
   completed_notes: string | null;
+  completed_cost?: number | null;
   created_at: string;
 };
 
@@ -89,6 +104,51 @@ export type InvitePreview = AgentInvite & {
   agent_company: string | null;
 };
 
+export type Partner = {
+  id: string;
+  name: string;
+  category: string;
+  initials: string;
+  phone: string;
+  website: string;
+  rating: number;
+  reviews: number;
+  discount: string | null;
+  meta: string;
+  about: string;
+  endorsement: string | null;
+  addedByMe?: boolean;
+};
+
+export type MessageThread = {
+  id: string;
+  name: string;
+  initials: string;
+  preview: string;
+  type: string;
+  unread: boolean;
+  messages: { from: "them" | "me"; body: string; at: string }[];
+};
+
+export type Broadcast = {
+  id: string;
+  title: string;
+  body: string;
+  audience: string;
+  status: "scheduled" | "sent";
+  created_at: string;
+};
+
+export type Inquiry = {
+  id: string;
+  name: string;
+  initials: string;
+  type: string;
+  detail: string;
+  status: "new" | "contacted" | "application" | "closed";
+  created_at: string;
+};
+
 export type HomeownerBundle = {
   profile: Profile;
   home: Home | null;
@@ -96,6 +156,8 @@ export type HomeownerBundle = {
   tasks: MaintenanceTask[];
   appliances: Appliance[];
   agent: Profile | null;
+  partners: Partner[];
+  posts: { id: string; text: string; time: string }[];
 };
 
 export type AgentClient = {
@@ -107,10 +169,21 @@ export type AgentBundle = {
   profile: Profile;
   invites: AgentInvite[];
   clients: AgentClient[];
+  messages: MessageThread[];
+  broadcasts: Broadcast[];
+  partners: Partner[];
+};
+
+export type LenderBundle = {
+  profile: Profile;
+  clients: AgentClient[];
+  inquiries: Inquiry[];
+  messages: MessageThread[];
+  broadcasts: Broadcast[];
 };
 
 export type DemoState = {
-  role: "homeowner" | "agent";
+  role: DemoRole;
   profile: Profile;
   home: Home | null;
   systems: HomeSystem[];
@@ -119,4 +192,9 @@ export type DemoState = {
   invites: AgentInvite[];
   clients: AgentClient[];
   agent: Profile | null;
+  partners: Partner[];
+  posts: { id: string; text: string; time: string }[];
+  messages: MessageThread[];
+  broadcasts: Broadcast[];
+  inquiries: Inquiry[];
 };

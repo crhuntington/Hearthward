@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Logo } from "@/components/Logo";
-import { Toggle } from "@/components/Toggle";
-import { HOME_SYSTEMS, SYSTEM_CATEGORIES, templatesForSystems } from "@/lib/catalog";
+import { useEffect, useMemo, useState } from "react";
+import { InstallPanel } from "@/components/InstallPanel";
+import { HOME_SYSTEMS, templatesForSystems } from "@/lib/catalog";
 import {
   completeAgentOnboarding,
   completeHomeownerOnboarding,
+  completeLenderOnboarding,
   destinationForProfile,
   getSessionInfo,
 } from "@/lib/data";
@@ -32,63 +32,11 @@ export default function OnboardingPage() {
   }, [router]);
 
   if (!profile) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-offwhite text-sm text-muted">
-        Preparing onboarding…
-      </div>
-    );
+    return <div className="login-screen">Preparing onboarding…</div>;
   }
-
-  if (profile.role === "agent") {
-    return <AgentOnboarding profile={profile} />;
-  }
-
+  if (profile.role === "agent") return <AgentOnboarding profile={profile} />;
+  if (profile.role === "lender") return <LenderOnboarding profile={profile} />;
   return <HomeownerOnboarding profile={profile} />;
-}
-
-function AgentOnboarding({ profile }: { profile: Profile }) {
-  const router = useRouter();
-  const [fullName, setFullName] = useState(profile.full_name ?? "");
-  const [company, setCompany] = useState(profile.company ?? "");
-  const [phone, setPhone] = useState(profile.phone ?? "");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await completeAgentOnboarding({ fullName, company, phone });
-      router.push("/agent");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save your profile.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <main className="safe-top mx-auto min-h-screen w-full max-w-lg overflow-x-hidden bg-offwhite px-5 py-8">
-      <Logo />
-      <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-terracotta">Agent setup</p>
-      <h1 className="mt-2 text-2xl font-semibold text-slate">How your clients will see you</h1>
-      <p className="mt-2 text-sm text-muted">Add your name and brokerage, then open the Agent Portal.</p>
-      <form onSubmit={onSubmit} className="mt-6 space-y-3 rounded-2xl bg-white p-4 shadow-sm">
-        <Field label="Full name" value={fullName} onChange={setFullName} required />
-        <Field label="Brokerage" value={company} onChange={setCompany} required />
-        <Field label="Phone" value={phone} onChange={setPhone} />
-        {error ? <p className="text-sm text-[#993C1D]">{error}</p> : null}
-        <button
-          type="submit"
-          disabled={busy}
-          className="w-full rounded-xl bg-terracotta py-3 text-sm font-semibold text-white"
-        >
-          {busy ? "Saving…" : "Enter Agent Portal"}
-        </button>
-      </form>
-    </main>
-  );
 }
 
 function HomeownerOnboarding({ profile }: { profile: Profile }) {
@@ -96,25 +44,25 @@ function HomeownerOnboarding({ profile }: { profile: Profile }) {
   const [step, setStep] = useState(0);
   const [fullName, setFullName] = useState(profile.full_name ?? "");
   const [phone, setPhone] = useState(profile.phone ?? "");
-  const [homeName, setHomeName] = useState("My home");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [state, setState] = useState("");
-  const [zip, setZip] = useState("");
-  const [yearBuilt, setYearBuilt] = useState("");
-  const [sqft, setSqft] = useState("");
-  const [homeType, setHomeType] = useState("Single family");
+  const [address, setAddress] = useState("123 Maple Street");
+  const [city, setCity] = useState("Salt Lake City");
+  const [state, setState] = useState("UT");
+  const [zip, setZip] = useState("84105");
+  const [homeName, setHomeName] = useState("The Maple House");
+  const [beds, setBeds] = useState("4");
+  const [baths, setBaths] = useState("2.5");
+  const [sqft, setSqft] = useState("2340");
+  const [yearBuilt, setYearBuilt] = useState("1998");
   const [enabled, setEnabled] = useState<Record<string, boolean>>(
     Object.fromEntries(HOME_SYSTEMS.map((item) => [item.key, item.defaultEnabled])),
   );
+  const [rate, setRate] = useState("4.875");
+  const [balance, setBalance] = useState("300000");
+  const [share, setShare] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const enabledKeys = useMemo(
-    () => HOME_SYSTEMS.filter((item) => enabled[item.key]).map((item) => item.key),
-    [enabled],
-  );
-  const taskCount = templatesForSystems(enabledKeys).length;
+  const enabledKeys = useMemo(() => HOME_SYSTEMS.filter((item) => enabled[item.key]).map((item) => item.key), [enabled]);
+  const steps = ["Welcome", "Your home", "Home systems", "Mortgage", "Stay on top"];
 
   async function finish() {
     setBusy(true);
@@ -130,8 +78,13 @@ function HomeownerOnboarding({ profile }: { profile: Profile }) {
         zip,
         yearBuilt: yearBuilt ? Number(yearBuilt) : null,
         sqft: sqft ? Number(sqft) : null,
-        homeType,
+        homeType: "Single family",
         enabledKeys,
+        mortgageBalance: balance ? Number(balance) : null,
+        interestRate: rate ? Number(rate) : null,
+        bedrooms: beds ? Number(beds) : null,
+        bathrooms: baths ? Number(baths) : null,
+        estimatedValue: 487200,
       });
       router.push("/dashboard");
     } catch (err) {
@@ -142,148 +95,251 @@ function HomeownerOnboarding({ profile }: { profile: Profile }) {
   }
 
   return (
-    <main className="safe-top mx-auto min-h-screen w-full max-w-lg overflow-x-hidden bg-offwhite px-5 py-8">
-      <Logo />
-      <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-terracotta">
-        Step {step + 1} of 3
-      </p>
+    <main style={{ minHeight: "100dvh", background: "#F7F4EF", padding: "22px 22px 28px", maxWidth: 430, margin: "0 auto" }}>
+      <div style={{ display: "flex", gap: 4, marginBottom: 16 }}>
+        {steps.map((label, index) => (
+          <i key={label} style={{ flex: 1, height: 4, borderRadius: 2, background: index <= step ? "#C4694A" : "#E4DED4" }} />
+        ))}
+      </div>
+      <div style={{ fontSize: 12, color: "#6E675D", fontWeight: 600, textTransform: "uppercase" }}>
+        {steps[step]} · {step + 1} of {steps.length}
+      </div>
       {step === 0 ? (
         <section>
-          <h1 className="mt-2 text-2xl font-semibold text-slate">Welcome to Toft</h1>
-          <p className="mt-2 text-sm leading-6 text-muted">
-            Confirm your details, tell us about the house, and we will build a seasonal maintenance schedule.
-          </p>
-          <div className="mt-5 space-y-3 rounded-2xl bg-white p-4">
-            <Field label="Full name" value={fullName} onChange={setFullName} required />
-            <Field label="Phone" value={phone} onChange={setPhone} />
+          <div style={{ display: "grid", justifyItems: "center", textAlign: "center", gap: 12, marginTop: 24 }}>
+            <div className="avatar lg" style={{ width: 76, height: 76, fontSize: 24 }}>
+              JM
+            </div>
+            <span className="badge bo">From your agent</span>
+            <h2 style={{ fontSize: 24 }}>James Monroe set up Toft for your new home</h2>
+            <p style={{ color: "#6E675D" }}>Maintenance reminders, your home&apos;s value, and trusted local pros in one place.</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setStep(1)}
-            className="mt-5 w-full rounded-xl bg-terracotta py-3 text-sm font-semibold text-white"
-          >
-            Continue
-          </button>
+          <Field label="Full name" value={fullName} onChange={setFullName} />
+          <Field label="Phone" value={phone} onChange={setPhone} />
         </section>
       ) : null}
-
       {step === 1 ? (
         <section>
-          <h1 className="mt-2 text-2xl font-semibold text-slate">Is this your home?</h1>
-          <p className="mt-2 text-sm text-muted">These details seed your home profile and maintenance plan.</p>
-          <div className="mt-5 space-y-3 rounded-2xl bg-white p-4">
-            <Field label="What do you call it?" value={homeName} onChange={setHomeName} />
-            <Field label="Street address" value={address} onChange={setAddress} required />
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="City" value={city} onChange={setCity} required />
-              <Field label="State" value={state} onChange={setState} required />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="ZIP" value={zip} onChange={setZip} />
-              <Field label="Year built" value={yearBuilt} onChange={setYearBuilt} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Sq ft" value={sqft} onChange={setSqft} />
-              <label className="block text-xs font-medium text-slate">
-                Home type
-                <select
-                  className="mt-1 h-11 w-full rounded-xl border border-black/10 bg-offwhite px-3 text-sm"
-                  value={homeType}
-                  onChange={(e) => setHomeType(e.target.value)}
-                >
-                  <option>Single family</option>
-                  <option>Townhome</option>
-                  <option>Condo</option>
-                  <option>Multi-family</option>
-                </select>
-              </label>
-            </div>
-          </div>
-          <div className="mt-5 flex gap-2">
-            <button type="button" onClick={() => setStep(0)} className="flex-1 rounded-xl bg-white py-3 text-sm font-semibold">
-              Back
-            </button>
-            <button
-              type="button"
-              onClick={() => setStep(2)}
-              disabled={!address || !city || !state}
-              className="flex-1 rounded-xl bg-terracotta py-3 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              Looks right
-            </button>
+          <h2 style={{ fontSize: 24, margin: "12px 0" }}>Is this your home?</h2>
+          <Field label="Address" value={address} onChange={setAddress} />
+          <Field label="What do you call it?" value={homeName} onChange={setHomeName} />
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <Field label="City" value={city} onChange={setCity} />
+            <Field label="State" value={state} onChange={setState} />
+            <Field label="ZIP" value={zip} onChange={setZip} />
+            <Field label="Built" value={yearBuilt} onChange={setYearBuilt} />
+            <Field label="Beds" value={beds} onChange={setBeds} />
+            <Field label="Baths" value={baths} onChange={setBaths} />
+            <Field label="Sq ft" value={sqft} onChange={setSqft} />
           </div>
         </section>
       ) : null}
-
       {step === 2 ? (
         <section>
-          <h1 className="mt-2 text-2xl font-semibold text-slate">What does your home have?</h1>
-          <p className="mt-2 text-sm text-muted">
-            Toggle the 14 systems that apply, including Chimney & Fireplace and Sprinkler & Irrigation.
-          </p>
-          <div className="mt-5 space-y-4">
-            {SYSTEM_CATEGORIES.map((category) => (
-              <div key={category} className="overflow-hidden rounded-2xl bg-white">
-                <div className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{category}</div>
-                {HOME_SYSTEMS.filter((item) => item.category === category).map((item) => (
-                  <div key={item.key} className="flex items-center justify-between border-t border-black/5 px-4 py-3">
-                    <div>
-                      <div className="text-sm font-medium text-slate">{item.name}</div>
-                    </div>
-                    <Toggle
-                      checked={Boolean(enabled[item.key])}
-                      onChange={(next) => setEnabled((current) => ({ ...current, [item.key]: next }))}
-                      label={item.name}
-                    />
-                  </div>
-                ))}
-              </div>
+          <h2 style={{ fontSize: 24, margin: "12px 0" }}>What does your home have?</h2>
+          <p style={{ color: "#6E675D", marginBottom: 12 }}>Tap everything that applies, including Chimney & Fireplace and Sprinkler & Irrigation.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {HOME_SYSTEMS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setEnabled((current) => ({ ...current, [item.key]: !current[item.key] }))}
+                style={{
+                  borderRadius: 999,
+                  padding: "8px 13px",
+                  border: "1px solid #E4DED4",
+                  background: enabled[item.key] ? "#22303E" : "#fff",
+                  color: enabled[item.key] ? "#fff" : "#22303E",
+                }}
+              >
+                {item.name}
+              </button>
             ))}
           </div>
-          <div className="mt-4 flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm">
-            <span>Tasks we will schedule</span>
-            <span className="font-semibold text-terracotta">{taskCount}</span>
-          </div>
-          {error ? <p className="mt-3 text-sm text-[#993C1D]">{error}</p> : null}
-          <div className="mt-5 flex gap-2">
-            <button type="button" onClick={() => setStep(1)} className="flex-1 rounded-xl bg-white py-3 text-sm font-semibold">
-              Back
-            </button>
-            <button
-              type="button"
-              onClick={finish}
-              disabled={busy || enabledKeys.length === 0}
-              className="flex-1 rounded-xl bg-terracotta py-3 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              {busy ? "Building schedule…" : "Build my schedule"}
-            </button>
+          <div className="card" style={{ margin: "12px 0", padding: 14, display: "flex", justifyContent: "space-between" }}>
+            <span>Tasks we&apos;ll schedule</span>
+            <b style={{ color: "#C4694A" }}>{templatesForSystems(enabledKeys).length}</b>
           </div>
         </section>
       ) : null}
+      {step === 3 ? (
+        <section>
+          <h2 style={{ fontSize: 24, margin: "12px 0" }}>Add your mortgage</h2>
+          <p style={{ color: "#6E675D" }}>Optional. It lets you see your equity grow.</p>
+          <Field label="Interest rate (%)" value={rate} onChange={setRate} />
+          <Field label="Current balance ($)" value={balance} onChange={setBalance} />
+          <label style={{ display: "flex", gap: 8, marginTop: 12 }}>
+            <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
+            Share my equity with my lender
+          </label>
+        </section>
+      ) : null}
+      {step === 4 ? (
+        <section>
+          <h2 style={{ fontSize: 24, margin: "12px 0" }}>Get reminded before things break</h2>
+          <InstallPanel compact title="Add Toft to your Home Screen" />
+        </section>
+      ) : null}
+      {error ? <p style={{ color: "#993C1D" }}>{error}</p> : null}
+      <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
+        {step > 0 ? (
+          <button type="button" className="pill-btn" onClick={() => setStep(step - 1)}>
+            Back
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="login-btn"
+          style={{ flex: 1 }}
+          disabled={busy || (step === 2 && enabledKeys.length === 0)}
+          onClick={() => (step === steps.length - 1 ? finish() : setStep(step + 1))}
+        >
+          {step === steps.length - 1 ? (busy ? "Saving…" : "Finish setup") : "Continue"}
+        </button>
+      </div>
     </main>
   );
 }
 
-function Field({
-  label,
-  value,
-  onChange,
-  required,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  required?: boolean;
-}) {
+function AgentOnboarding({ profile }: { profile: Profile }) {
+  const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [tier, setTier] = useState("Growth");
+  const [company, setCompany] = useState(profile.company ?? "");
+  const [license, setLicense] = useState("");
+  const [fullName, setFullName] = useState(profile.full_name ?? "");
+  const [phone, setPhone] = useState(profile.phone ?? "");
+  const [otp, setOtp] = useState("");
+  const [partners, setPartners] = useState<string[]>([]);
+  const options = ["Arctic Comfort HVAC", "Flow Pro Plumbing", "Brightline Electric", "Summit Roofing", "Green Leaf Landscaping"];
+
+  async function finish() {
+    await completeAgentOnboarding({ fullName, company, phone });
+    router.push("/agent");
+  }
+
   return (
-    <label className="block text-xs font-medium text-slate">
+    <main style={{ minHeight: "100dvh", background: "#F7F4EF", padding: 28, maxWidth: 640, margin: "0 auto" }}>
+      {step === 0 ? (
+        <>
+          <h2>Welcome to Toft, {fullName.split(" ")[0] || "there"}</h2>
+          <p style={{ color: "#6E675D" }}>Pick a plan sized to your past clients. Billing is deferred.</p>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
+            {["Starter", "Growth", "Pro", "Brokerage"].map((item) => (
+              <button key={item} type="button" className={tier === item ? "login-btn" : "pill-btn"} onClick={() => setTier(item)}>
+                {item}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+      {step === 1 ? (
+        <>
+          <h2>How your clients will see you</h2>
+          <Field label="Full name" value={fullName} onChange={setFullName} />
+          <Field label="Brokerage" value={company} onChange={setCompany} />
+          <Field label="License number" value={license} onChange={setLicense} />
+          <Field label="Phone" value={phone} onChange={setPhone} />
+        </>
+      ) : null}
+      {step === 2 ? (
+        <>
+          <h2>Turn on two-step sign-in</h2>
+          <p style={{ color: "#6E675D" }}>Optional for this release. Enter any 6 digits to continue.</p>
+          <Field label="Code" value={otp} onChange={setOtp} />
+        </>
+      ) : null}
+      {step === 3 ? (
+        <>
+          <h2>Add your first trusted partners</h2>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+            {options.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={partners.includes(item) ? "login-btn" : "pill-btn"}
+                onClick={() => setPartners((current) => (current.includes(item) ? current.filter((name) => name !== item) : [...current, item]))}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+      <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
+        {step > 0 ? (
+          <button type="button" className="pill-btn" onClick={() => setStep(step - 1)}>
+            Back
+          </button>
+        ) : null}
+        <button type="button" className="login-btn" style={{ flex: 1 }} onClick={() => (step === 3 ? finish() : setStep(step + 1))}>
+          Continue
+        </button>
+      </div>
+    </main>
+  );
+}
+
+function LenderOnboarding({ profile }: { profile: Profile }) {
+  const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [nmls, setNmls] = useState("");
+  const [company, setCompany] = useState(profile.company ?? "");
+  const fullName = profile.full_name ?? "";
+  const [ack, setAck] = useState(false);
+
+  async function finish() {
+    await completeLenderOnboarding({ fullName, company, phone: profile.phone ?? "" });
+    router.push("/lender");
+  }
+
+  return (
+    <main style={{ minHeight: "100dvh", background: "#F7F4EF", padding: 28, maxWidth: 640, margin: "0 auto" }}>
+      {step === 0 ? (
+        <>
+          <h2>Welcome to Toft, {fullName.split(" ")[0] || "there"}</h2>
+          <Field label="NMLS ID" value={nmls} onChange={setNmls} />
+          <Field label="Company" value={company} onChange={setCompany} />
+        </>
+      ) : null}
+      {step === 1 ? (
+        <>
+          <h2>Your message footer</h2>
+          <p style={{ fontSize: 13, color: "#6E675D" }}>
+            {fullName} · {company} · NMLS #{nmls || "0000000"}
+            <br />
+            Equal Housing Lender. This is not a commitment to lend.
+          </p>
+        </>
+      ) : null}
+      {step === 2 ? (
+        <>
+          <h2>How client data reaches you</h2>
+          <label style={{ display: "flex", gap: 8, marginTop: 12 }}>
+            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
+            I understand I&apos;ll only see financial details for homeowners who opt in.
+          </label>
+        </>
+      ) : null}
+      <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
+        {step > 0 ? (
+          <button type="button" className="pill-btn" onClick={() => setStep(step - 1)}>
+            Back
+          </button>
+        ) : null}
+        <button type="button" className="login-btn" style={{ flex: 1 }} disabled={step === 2 && !ack} onClick={() => (step === 2 ? finish() : setStep(step + 1))}>
+          Continue
+        </button>
+      </div>
+    </main>
+  );
+}
+
+function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <label style={{ display: "grid", gap: 5, marginTop: 10, fontSize: 12, fontWeight: 600, color: "#6E675D" }}>
       {label}
-      <input
-        className="mt-1 h-11 w-full rounded-xl border border-black/10 bg-offwhite px-3 text-sm outline-none focus:border-terracotta"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-      />
+      <input className="login-input" value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }
