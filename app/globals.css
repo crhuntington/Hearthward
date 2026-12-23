@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  --terracotta: #c4694a;
+  --slate: #22303e;
+  --offwhite: #f7f4ef;
+  --ink: #22303e;
+  --muted: #8c8478;
+  --card: #ffffff;
+  --line: rgba(34, 48, 62, 0.1);
+}
+
+@theme inline {
+  --color-terracotta: #c4694a;
+  --color-slate: #22303e;
+  --color-offwhite: #f7f4ef;
+  --color-muted: #8c8478;
+  --font-sans: var(--font-figtree);
+}
+
+html,
+body {
+  min-height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  background: var(--offwhite);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* 16px prevents iOS Safari from zooming the page when a field is focused. */
+input,
+select,
+textarea {
+  font-size: 16px !important;
+}
+
+button,
+a,
+[role="switch"] {
+  touch-action: manipulation;
+}
+
+button {
+  min-height: 44px;
+}
+
+.safe-bottom {
+  padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}

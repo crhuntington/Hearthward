@@ -1,0 +1,533 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Toft First-Login Onboarding</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: page chrome on top, one device frame below (phone for homeowner, desktop for agent/lender). Brand tokens from the Toft brand bible. */
+:root{
+  --page:#ECE7DF; --app:#F7F4EF; --surface:#FFFFFF; --ink:#22303E; --slate:#3D4B5C;
+  --muted:#6E675D; --line:#E4DED4; --soft:#F1ECE4; --accent:#C4694A; --accent-ink:#FFFFFF;
+  --accent-soft:#F6E4DC; --head:#22303E; --head-ink:#FFFFFF; --good:#3F7A3A; --good-soft:#E3EFDF;
+  --warn:#B07A12; --warn-soft:#F7ECD3; --bad:#A33A2A; --dim:rgba(20,27,34,.62);
+  --f:"Figtree",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --page:#11161C; --app:#1A2129; --surface:#232C36; --ink:#EEE8DF; --slate:#C9C2B7; --muted:#A39B8F;
+  --line:#34404C; --soft:#2A343F; --accent:#D97D5E; --accent-ink:#1A1410; --accent-soft:#3A2A24;
+  --head:#141A21; --head-ink:#F3EEE6; --good:#7DBB74; --good-soft:#213226; --warn:#E0B356; --warn-soft:#3A3120;
+  --bad:#E57B69; --dim:rgba(0,0,0,.66); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --page:#11161C; --app:#1A2129; --surface:#232C36; --ink:#EEE8DF; --slate:#C9C2B7; --muted:#A39B8F;
+  --line:#34404C; --soft:#2A343F; --accent:#D97D5E; --accent-ink:#1A1410; --accent-soft:#3A2A24;
+  --head:#141A21; --head-ink:#F3EEE6; --good:#7DBB74; --good-soft:#213226; --warn:#E0B356; --warn-soft:#3A3120;
+  --bad:#E57B69; --dim:rgba(0,0,0,.66); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--ink);font-family:var(--f);font-size:14px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;display:grid;gap:16px}
+.chrome{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between}
+.chrome h1{font-size:20px;font-weight:700;margin:0;text-wrap:balance}
+.chrome p{margin:2px 0 0;color:var(--muted);font-size:13px;max-width:60ch}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;padding:7px 14px;border-radius:999px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--head);color:var(--head-ink)}
+.ctrls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ghost{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 14px;font-weight:600}
+.stage{display:flex;justify-content:center}
+
+/* frames */
+.frame{position:relative;background:var(--app);overflow:hidden;width:100%;box-shadow:0 1px 0 var(--line),0 18px 40px rgba(20,27,34,.12)}
+.frame.phone{max-width:390px;height:780px;border-radius:36px;border:8px solid var(--head)}
+.frame.desk{max-width:1040px;height:680px;border-radius:14px;border:1px solid var(--line)}
+.scroll{position:absolute;inset:0;overflow-y:auto;display:flex;flex-direction:column}
+
+/* setup screens */
+.setup{flex:1;display:flex;flex-direction:column;padding:22px 22px 18px;gap:16px}
+.desk .setup{max-width:620px;width:100%;margin:0 auto;padding:36px 28px 28px}
+.progress{display:flex;gap:4px}
+.progress i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.progress i.on{background:var(--accent)}
+.stephead{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;font-weight:600}
+.linkbtn{border:0;background:none;color:var(--muted);font-weight:600;text-transform:none;letter-spacing:0;font-size:13px;padding:4px}
+h2{font-size:24px;line-height:1.2;margin:0;font-weight:700;text-wrap:balance}
+.lede{color:var(--muted);margin:-6px 0 0;max-width:52ch}
+.body{display:grid;gap:14px;align-content:start;flex:1}
+.foot{display:flex;gap:10px;align-items:center}
+.foot .grow{flex:1}
+.btn{border:0;border-radius:12px;padding:13px 18px;font-weight:600;background:var(--accent);color:var(--accent-ink);min-height:46px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn.sec{background:var(--soft);color:var(--ink)}
+.btn.block{width:100%}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.field{display:grid;gap:5px}
+.field label{font-size:12px;font-weight:600;color:var(--muted)}
+.field input,.field select{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:11px 12px;min-height:44px;width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.row4 .field input{text-align:center;font-variant-numeric:tabular-nums;padding-inline:4px}
+.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:#3D4B5C;flex:none}
+.avatar.lg{width:76px;height:76px;font-size:24px}
+.hstack{display:flex;gap:12px;align-items:center}
+.meta{font-size:12px;color:var(--muted)}
+.pill{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--good-soft);color:var(--good)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.acc{background:var(--accent-soft);color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 13px;font-weight:500;min-height:38px}
+.chip[aria-pressed="true"]{background:var(--head);border-color:var(--head);color:var(--head-ink)}
+.group h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:600}
+.oauth{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.oauth button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:11px;font-weight:600;min-height:44px}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.meter{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--bad);transition:width .2s}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:13px}
+.check input{width:18px;height:18px;margin-top:1px;accent-color:var(--accent)}
+.toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.toggle:first-child{border-top:0;padding-top:0}
+.switch{appearance:none;width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;flex:none;cursor:pointer;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch:checked{background:var(--accent)}
+.switch:checked::after{transform:translateX(18px)}
+.note{font-size:12px;color:var(--muted);background:var(--soft);border-radius:10px;padding:10px 12px}
+.count{font-variant-numeric:tabular-nums;font-weight:700;color:var(--accent)}
+.qr{width:132px;height:132px;display:grid;grid-template-columns:repeat(21,1fr);background:#fff;padding:8px;border-radius:8px;border:1px solid var(--line)}
+.qr i{background:#fff}.qr i.b{background:#22303E}
+.codes{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 16px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.otp{letter-spacing:.4em;text-align:center;font-variant-numeric:tabular-nums;font-size:20px}
+.drop{border:1.5px dashed var(--line);border-radius:14px;padding:22px;text-align:center;display:grid;gap:8px;justify-items:center;background:var(--surface)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.tier{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;text-align:left;display:grid;gap:4px}
+.tier[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.tier b{font-size:15px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.compare .card h4{margin:0 0 6px;font-size:13px}
+.compare ul{margin:0;padding-left:18px;font-size:13px;display:grid;gap:3px}
+.iosbar{display:flex;align-items:center;gap:8px;font-size:13px}
+.kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:6px;background:var(--soft);font-weight:700}
+
+/* app mocks */
+.apphead{background:var(--head);color:var(--head-ink);padding:22px 20px 18px}
+.apphead h3{margin:0;font-size:22px}
+.apphead .meta{color:inherit;opacity:.7}
+.appbody{padding:14px;display:grid;gap:12px;flex:1;align-content:start}
+.sec-label{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:4px 2px -4px}
+.big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.up{color:var(--accent);font-size:13px;font-weight:600}
+.task{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.task:first-child{border-top:0;padding-top:0}
+.tabbar{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding:8px 4px calc(8px + env(safe-area-inset-bottom,0px));position:sticky;bottom:0}
+.tabbar span{display:grid;justify-items:center;gap:2px;font-size:11px;color:var(--muted);padding:4px 0;border-radius:10px}
+.tabbar span.on{color:var(--accent);font-weight:600}
+.tabbar svg{width:20px;height:20px}
+.desk-app{display:grid;grid-template-columns:200px 1fr;height:100%}
+.side{background:var(--head);color:var(--head-ink);padding:18px 10px;display:grid;align-content:start;gap:2px}
+.side .brand{display:flex;gap:10px;align-items:center;padding:0 8px 16px;font-weight:700}
+.side .brand i{width:30px;height:30px;border-radius:8px;background:var(--accent);display:block}
+.side span{padding:9px 10px;border-radius:8px;font-size:13px;opacity:.82;display:flex;justify-content:space-between}
+.side span.on{background:rgba(255,255,255,.1);opacity:1;font-weight:600}
+.side small{background:var(--accent);color:#fff;border-radius:999px;padding:0 7px;font-size:11px}
+.main{overflow-y:auto;padding:22px;display:grid;gap:14px;align-content:start}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat .meta{font-size:12px}
+.two{display:grid;grid-template-columns:1.6fr 1fr;gap:14px}
+.act{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.act:first-of-type{border-top:0}
+.act .avatar{width:34px;height:34px;font-size:12px}
+
+/* checklist */
+.gs .item{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.gs .item:first-of-type{border-top:0}
+.tick{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;flex:none;font-size:11px;color:#fff}
+.tick.on{background:var(--good);border-color:var(--good)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--good)}
+
+/* tour */
+.dim{position:absolute;inset:0;background:var(--dim);z-index:20}
+.spot{position:relative;z-index:21;box-shadow:0 0 0 3px var(--accent),0 0 0 9999px transparent;border-radius:12px;background:var(--surface)}
+.side .spot,.tabbar .spot{background:var(--head);color:var(--head-ink)}
+.tabbar .spot{background:var(--surface);color:var(--accent)}
+.coach{position:absolute;left:14px;right:14px;z-index:30;background:var(--surface);border-radius:16px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,.3);display:grid;gap:10px;max-width:420px;margin:0 auto}
+.coach.top{top:14px}.coach.bot{bottom:84px}
+.desk .coach.bot{bottom:20px}
+.coach h4{margin:0;font-size:16px}
+.coach p{margin:0;color:var(--muted)}
+.coach .foot{justify-content:space-between}
+.dots{display:flex;gap:4px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--accent)}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:90px;background:var(--head);color:var(--head-ink);padding:10px 16px;border-radius:999px;font-size:13px;z-index:40;white-space:nowrap}
+
+@media (max-width:760px){
+  .frame.desk{height:760px}
+  .desk-app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .side{grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;align-content:center;padding:10px}
+  .side .brand{padding:0 8px}
+  .stats{grid-template-columns:1fr 1fr}
+  .two,.compare{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <div class="chrome">
+    <div>
+      <h1>Toft first-login onboarding</h1>
+      <p>Clickable prototype of the setup flow and guided tour each role sees the first time they sign in. Sample data shown.</p>
+    </div>
+    <div class="ctrls">
+      <div class="seg" role="group" aria-label="Role">
+        <button id="r-home" data-role="homeowner" aria-pressed="true">Homeowner</button>
+        <button id="r-agent" data-role="agent" aria-pressed="false">Agent</button>
+        <button id="r-lender" data-role="lender" aria-pressed="false">Lender</button>
+      </div>
+      <button class="ghost" id="restart">Restart</button>
+    </div>
+  </div>
+  <div class="stage"><div class="frame phone" id="frame"></div></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const frame=$('#frame');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const icons={
+ home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11 12 4l9 7v9H3z"/><path d="M10 20v-5h4v5"/></svg>',
+ wrench:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 6a4 4 0 0 0 5 5L11 19a2 2 0 0 1-3-3l8-8"/></svg>',
+ chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V12M12 20V6M19 20v-9"/></svg>',
+ people:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15c3 0 5 2 5 4"/></svg>',
+ user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>'
+};
+
+let S;
+function fresh(role){
+  return {role, i:0, mode:'setup', tour:0, toast:'',
+    d:{name:'Sarah Chen', email:'sarah@email.com', pw:'', terms:false,
+       systems:new Set(['Central AC','Furnace','Tank water heater','Sprinklers','Smoke detectors','CO detectors','Gutters']),
+       rate:'4.875', bal:'300,000', share:true, notif:{maint:true,tips:true,value:true}, allowed:false,
+       tier:'Growth', photo:'', brokerage:'Monroe Realty Group', license:'', areas:new Set(['Salt Lake City','Sandy']),
+       otp:'', imported:false, partners:new Set(), nmls:'', company:'First National Bank', invites:'', skipped:new Set()}};
+}
+
+/* ---------- shared step pieces ---------- */
+function twofa(){
+  const cells=[];let seed=7;
+  for(let y=0;y<21;y++)for(let x=0;x<21;x++){
+    const finder=(a,b)=>x>=a&&x<a+7&&y>=b&&y<b+7&&(x===a||x===a+6||y===b||y===b+6||(x>a+1&&x<a+5&&y>b+1&&y<b+5));
+    const inF=(x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12);
+    seed=(seed*9301+49297)%233280;
+    const b=inF?(finder(0,0)||finder(14,0)||finder(0,14)):seed/233280>.52;
+    cells.push(`<i class="${b?'b':''}"></i>`);
+  }
+  return {k:'2fa',label:'Security',title:'Turn on two-step sign-in',lede:'Required for agent and lender accounts because you can see client home and loan details.',
+   body:()=>`<div class="card hstack" style="align-items:flex-start;flex-wrap:wrap">
+      <div class="qr" aria-label="Sample QR code">${cells.join('')}</div>
+      <div style="display:grid;gap:8px;flex:1;min-width:180px">
+        <div class="meta">1. Scan with Google Authenticator, 1Password, or Authy.</div>
+        <div class="meta">2. Enter the 6-digit code it shows.</div>
+        <div class="field"><label for="otp">Code</label><input id="otp" class="otp" inputmode="numeric" maxlength="6" placeholder="000000" value="${esc(S.d.otp)}"></div>
+      </div></div>
+      <div class="card" ${S.d.otp.length===6?'':'hidden'} id="codes"><div class="meta" style="margin-bottom:8px">Save these backup codes somewhere safe. Each works once.</div>
+      <div class="codes"><span>4QK2-7MZD</span><span>9TRA-2LXC</span><span>H8WN-5PQE</span><span>3JFV-KY6B</span><span>ZC7D-1MRA</span><span>P2LS-8XWT</span></div></div>`,
+   ok:()=>S.d.otp.length===6, cta:'Turn on'};
+}
+
+/* ---------- flows ---------- */
+const flows={
+homeowner:{device:'phone', steps:[
+ {k:'welcome',label:'Welcome',title:'',body:()=>`
+   <div style="display:grid;justify-items:center;text-align:center;gap:12px;margin-top:30px">
+     <div class="avatar lg">JM</div>
+     <div class="pill acc">From your agent</div>
+     <h2>James Monroe set up Toft for your new home</h2>
+     <p class="lede" style="margin:0">Maintenance reminders, your home's value, and trusted local pros in one place. Free while you're connected to James.</p>
+   </div>
+   <div class="card hstack"><div class="avatar" style="width:36px;height:36px;font-size:13px">JM</div><div><b>James Monroe</b><div class="meta">Monroe Realty Group · Salt Lake City, UT</div></div></div>`,
+   ok:()=>true, cta:'Get started', noSkip:true},
+ {k:'account',label:'Account',title:'Create your account',lede:'You\'ll use this to sign in on your phone and computer.',body:()=>`
+   <div class="oauth"><button id="g">Continue with Google</button><button id="a">Continue with Apple</button></div>
+   <div class="or">or use email</div>
+   <div class="field"><label for="nm">Full name</label><input id="nm" value="${esc(S.d.name)}" autocomplete="name"></div>
+   <div class="field"><label for="em">Email</label><input id="em" type="email" value="${esc(S.d.email)}" autocomplete="email"></div>
+   <div class="field"><label for="pw">Password</label><input id="pw" type="password" value="${esc(S.d.pw)}" autocomplete="new-password" placeholder="At least 8 characters"><div class="meter"><i id="pwm"></i></div><span class="meta" id="pwt">Use 8+ characters with a number or symbol.</span></div>
+   <label class="check"><input type="checkbox" id="terms" ${S.d.terms?'checked':''}><span>I agree to the Terms of Service and Privacy Policy.</span></label>`,
+   ok:()=>S.d.pw.length>=8&&S.d.terms, cta:'Create account', noSkip:true},
+ {k:'home',label:'Your home',title:'Is this your home?',lede:'We pulled these details from your closing. Fix anything that\'s off.',body:()=>`
+   <div class="field"><label for="addr">Address</label><input id="addr" value="123 Maple Street, Salt Lake City, UT 84105"></div>
+   <div class="field"><label for="nick">What do you call it? (optional)</label><input id="nick" value="The Maple House"></div>
+   <div class="row4">
+     <div class="field"><label for="bd">Beds</label><input id="bd" value="4"></div>
+     <div class="field"><label for="ba">Baths</label><input id="ba" value="2.5"></div>
+     <div class="field"><label for="sq">Sq ft</label><input id="sq" value="2,340"></div>
+     <div class="field"><label for="yb">Built</label><input id="yb" value="1998"></div>
+   </div>
+   <div class="note">A 1998 home usually has original windows and an aging water heater. We'll factor its age into your schedule.</div>`,
+   ok:()=>true, cta:'Looks right'},
+ {k:'systems',label:'Home systems',title:'What does your home have?',lede:'Tap everything that applies. This builds your maintenance schedule.',body:()=>{
+   const g={'Heating & cooling':['Central AC','Furnace','Heat pump','Mini-split','Swamp cooler'],
+     'Water':['Tank water heater','Tankless water heater','Water softener','Sump pump','Well'],
+     'Outside':['Sprinklers','Gutters','Fireplace / chimney','Deck','Pool or hot tub'],
+     'Safety':['Smoke detectors','CO detectors','Fire extinguisher','Radon system']};
+   return Object.entries(g).map(([h,a])=>`<div class="group"><h3>${h}</h3><div class="chips">${a.map(x=>`<button class="chip" data-sys="${x}" aria-pressed="${S.d.systems.has(x)}">${x}</button>`).join('')}</div></div>`).join('')
+   +`<div class="card hstack" style="justify-content:space-between"><span>Tasks we'll schedule</span><span class="count" id="tc">${taskCount()}</span></div>`},
+   ok:()=>S.d.systems.size>0, cta:'Build my schedule'},
+ {k:'mortgage',label:'Mortgage',title:'Add your mortgage',lede:'Optional. It lets you see your equity grow. You can add it later in Profile.',body:()=>`
+   <div class="card hstack"><div class="avatar" style="background:#2E5E9A">RB</div><div style="flex:1"><b>Rachel Barnes</b><div class="meta">First National Bank · your lender</div></div><span class="pill">Connected</span></div>
+   <div class="row2">
+     <div class="field"><label for="rt">Interest rate (%)</label><input id="rt" inputmode="decimal" value="${esc(S.d.rate)}"></div>
+     <div class="field"><label for="bl">Current balance ($)</label><input id="bl" inputmode="numeric" value="${esc(S.d.bal)}"></div>
+   </div>
+   <div class="card"><div class="toggle"><div><b>Share my equity with Rachel</b><div class="meta">She'll see value, balance, and rate. Never your documents. Turn off anytime.</div></div><input type="checkbox" class="switch" id="share" ${S.d.share?'checked':''} aria-label="Share equity with lender"></div></div>`,
+   ok:()=>true, cta:'Save'},
+ {k:'notify',label:'Stay on top',title:'Get reminded before things break',lede:'Choose what you hear about. Change it anytime in Profile.',body:()=>`
+   <div class="card">
+     ${[['maint','Maintenance reminders','A heads-up a week before each task'],['tips','Tips from James','Market updates and seasonal advice'],['value','Home value changes','When your estimate moves 1% or more']].map(([k,t,m])=>`<div class="toggle"><div><b>${t}</b><div class="meta">${m}</div></div><input type="checkbox" class="switch" data-n="${k}" ${S.d.notif[k]?'checked':''} aria-label="${t}"></div>`).join('')}
+   </div>
+   <button class="btn sec block" id="allow">${S.d.allowed?'Notifications allowed ✓':'Allow notifications'}</button>
+   <div class="card" style="display:grid;gap:8px"><b>Add Toft to your Home Screen</b>
+     <div class="iosbar"><span class="kbd">1</span>On iPhone, tap the Share button in Safari</div>
+     <div class="iosbar"><span class="kbd">2</span>Choose Add to Home Screen</div>
+     <div class="meta">Reminders on iPhone only arrive once Toft is on your Home Screen.</div></div>`,
+   ok:()=>true, cta:'Continue'}
+ ],
+ tour:[
+  {t:'#t-agent',h:'Your agent, one tap away',p:'Call or message James anytime. His tips and market updates show up here too.'},
+  {t:'#t-value',h:'Your home\'s value',p:'An estimate that updates as homes sell nearby, plus your equity if you added your mortgage.'},
+  {t:'#t-coming',h:'What\'s coming up',p:'Your next tasks. Tap the circle when you finish one; we\'ll log it and set the next date.'},
+  {t:'#tab-1',h:'Maintenance',p:'Every system in your home, with how-to videos and a full history of what\'s been done.'},
+  {t:'#tab-2',h:'Value',p:'Trends, an equity calculator, and a one-tap message to Rachel with your numbers filled in.'},
+  {t:'#tab-3',h:'Trusted partners',p:'Pros James vouches for, some with Toft discounts. Add your own favorites too.'},
+  {t:'#tab-4',h:'Profile',p:'Home details, documents like your closing papers and warranties, security, and billing.'}
+ ],
+ checklist:[['Create account','account'],['Confirm your home','home'],['Build your schedule','systems'],['Add your mortgage','mortgage'],['Turn on reminders','notify'],['Upload closing documents',null]]
+},
+
+agent:{device:'desk', steps:[
+ {k:'plan',label:'Plan',title:'Welcome to Toft, James',lede:'Pick a plan sized to your past clients. You can change it anytime.',body:()=>`
+   <div class="tiers">${[['Starter','Up to 100 past clients'],['Growth','Up to 250 past clients'],['Pro','Up to 500 past clients'],['Brokerage','Teams and offices']].map(([n,c])=>`<button class="tier" data-tier="${n}" aria-pressed="${S.d.tier===n}"><b>${n}</b><span class="meta">${c}</span></button>`).join('')}</div>
+   <div class="card hstack" style="justify-content:space-between;flex-wrap:wrap"><div><b>Founding agent rate</b><div class="meta">Code FOUNDING applied at checkout</div></div><span class="pill">Applied</span></div>
+   <div class="note">Checkout opens Stripe in the next step. Brokerage plans are set up with our team.</div>`,
+   ok:()=>!!S.d.tier, cta:'Continue to checkout', noSkip:true},
+ {k:'profile',label:'Profile',title:'How your clients will see you',lede:'This shows on every client\'s Home screen.',body:()=>`
+   <div class="hstack"><label for="ph" style="cursor:pointer">${S.d.photo?`<img src="${S.d.photo}" alt="Your photo" style="width:76px;height:76px;border-radius:50%;object-fit:cover">`:`<div class="avatar lg">JM</div>`}</label>
+     <div><label for="ph" class="btn sec" style="display:inline-block;padding:9px 14px;min-height:0">Upload photo</label><input type="file" id="ph" accept="image/*" hidden><div class="meta" style="margin-top:6px">Square, at least 400px</div></div></div>
+   <div class="row2"><div class="field"><label for="br">Brokerage</label><input id="br" value="${esc(S.d.brokerage)}"></div>
+   <div class="field"><label for="lic">License number</label><input id="lic" value="${esc(S.d.license)}" placeholder="e.g. 12345678-SA00"></div></div>
+   <div class="field"><label>Service areas</label><div class="chips">${['Salt Lake City','Sandy','Draper','Murray','Provo','Park City'].map(a=>`<button class="chip" data-area="${a}" aria-pressed="${S.d.areas.has(a)}">${a}</button>`).join('')}</div></div>
+   <div class="note">We verify your license with the state before clients can connect. Usually within one business day.</div>`,
+   ok:()=>S.d.license.trim().length>3, cta:'Save profile'},
+ twofa(),
+ {k:'import',label:'Past clients',title:'Bring in your past clients',lede:'Upload a CSV from your CRM. We\'ll match columns and flag duplicates before anything is sent.',body:()=>S.d.imported?`
+   <div class="card hstack" style="justify-content:space-between;flex-wrap:wrap"><div><b>past-clients-2026.csv</b><div class="meta">212 rows · 209 ready · 3 duplicates skipped</div></div><button class="linkbtn" id="reimp">Replace file</button></div>
+   <div class="card tbl"><table><thead><tr><th>Name</th><th>Email</th><th>Address</th><th>Closed</th></tr></thead><tbody>
+   ${[['Sarah Chen','sarah@email.com','123 Maple St','Apr 2026'],['Mike Rodriguez','mike.r@email.com','88 Canyon Rd','Nov 2025'],['Jennifer Liu','jliu@email.com','410 Elm Ave','Aug 2025'],['David Kim','dkim@email.com','17 Ridge Ln','Mar 2025']].map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}
+   </tbody></table></div>
+   <div class="note">Clients get a branded email from you with a link to set up their account. Invites go out over 3 days so they don't land at once.</div>`:`
+   <div class="drop"><b>Drop a CSV here</b><span class="meta">Needs name and email. Address and closing date help.</span>
+   <div class="hstack"><label for="csv" class="btn sec" style="padding:9px 14px;min-height:0">Choose file</label><input type="file" id="csv" accept=".csv" hidden><button class="btn" id="sample" style="padding:9px 14px;min-height:0">Use sample file</button></div></div>
+   <div class="meta">Rather add clients one at a time? Skip this and use Add Client on your dashboard.</div>`,
+   ok:()=>S.d.imported, cta:'Invite 209 clients'},
+ {k:'partners',label:'Partners',title:'Add your first trusted partners',lede:'Pick at least 3. Clients see them in the Partners tab. You can add details later.',body:()=>`
+   <div class="chips">${['Arctic Comfort HVAC','Flow Pro Plumbing','Brightline Electric','Summit Roofing','Green Leaf Landscaping','Clearview Windows','Utah Valley Title','Peak Pest Control'].map(p=>`<button class="chip" data-p="${p}" aria-pressed="${S.d.partners.has(p)}">${p}</button>`).join('')}</div>
+   <div class="card hstack" style="justify-content:space-between"><span>Selected</span><span class="count">${S.d.partners.size} of 3</span></div>`,
+   ok:()=>S.d.partners.size>=3, cta:'Add partners'}
+ ],
+ tour:[
+  {t:'#t-stats',h:'Your client book at a glance',p:'Total clients, who\'s active, who\'s drifting, and new inquiries.'},
+  {t:'#t-activity',h:'Signals worth a call',p:'Refinance inquiries, sell signals, and contractor requests land here first.'},
+  {t:'#nav-clients',h:'Clients',p:'Search, filter, and tag everyone. Open a client to see their home, value, and activity.'},
+  {t:'#nav-messages',h:'Messages',p:'Threads with clients, including auto-filled refinance inquiries.'},
+  {t:'#nav-broadcast',h:'Broadcast',p:'Send market updates and seasonal tips to all clients or a filtered group.'},
+  {t:'#nav-partners',h:'Partners',p:'Manage your trusted pros by service area. Keep drafts hidden until they\'re ready.'},
+  {t:'#nav-settings',h:'Settings',p:'Password, two-step sign-in, notifications, branding, and billing.'}
+ ],
+ checklist:[['Choose a plan','plan'],['Complete your profile','profile'],['Turn on two-step sign-in','2fa'],['Import past clients','import'],['Add 3 trusted partners','partners'],['Send your first broadcast',null]]
+},
+
+lender:{device:'desk', steps:[
+ {k:'nmls',label:'Verify',title:'Welcome to Toft, Rachel',lede:'Enter your NMLS ID. We verify it before any homeowner data is visible to you.',body:()=>`
+   <div class="row2"><div class="field"><label for="nmls">NMLS ID</label><input id="nmls" inputmode="numeric" value="${esc(S.d.nmls)}" placeholder="e.g. 1234567"></div>
+   <div class="field"><label for="co">Company</label><input id="co" value="${esc(S.d.company)}"></div></div>
+   <div class="note">Verification usually takes one business day. You can finish setup in the meantime.</div>`,
+   ok:()=>/^\d{4,8}$/.test(S.d.nmls), cta:'Continue', noSkip:true},
+ {k:'compliance',label:'Compliance',title:'Your message footer',lede:'Added to every broadcast and message you send. Required for mortgage advertising.',body:()=>`
+   <div class="card" style="display:grid;gap:6px"><div class="meta">Preview</div>
+   <div style="border-top:1px solid var(--line);padding-top:10px;font-size:12px;color:var(--muted)">Rachel Barnes, Loan Officer · ${esc(S.d.company)} · NMLS #${esc(S.d.nmls||'0000000')}<br>Equal Housing Lender. This is not a commitment to lend. Rates and terms subject to credit approval.</div></div>
+   <div class="field"><label for="disc">Extra disclosure (optional)</label><input id="disc" placeholder="Company NMLS, state licenses"></div>`,
+   ok:()=>true, cta:'Looks good'},
+ twofa(),
+ {k:'consent',label:'Consent',title:'How client data reaches you',lede:'Homeowners choose what to share. This keeps you compliant and keeps their trust.',body:()=>`
+   <div class="compare">
+     <div class="card"><h4>Always visible</h4><ul><li>Name and property address</li><li>That they connected to you</li><li>Messages they send you</li></ul></div>
+     <div class="card"><h4>Only with their opt-in</h4><ul><li>Estimated value and equity</li><li>Loan balance and rate</li><li>Equity alerts and refi signals</li></ul></div>
+   </div>
+   <label class="check"><input type="checkbox" id="ack" ${S.d.ack?'checked':''}><span>I understand I'll only see financial details for homeowners who opt in, and I won't share them outside my lending work.</span></label>`,
+   ok:()=>!!S.d.ack, cta:'Continue'},
+ {k:'invite',label:'Invite',title:'Invite partner agents',lede:'Agents you work with can add you as the lender for their clients.',body:()=>`
+   <div class="field"><label for="inv">Agent emails, separated by commas</label><input id="inv" value="${esc(S.d.invites)}" placeholder="james@monroerealty.com"></div>
+   <div class="note">Already working with James Monroe? He connected you to 31 clients. Their opt-in status shows on your Clients page.</div>`,
+   ok:()=>true, cta:'Send invites'}
+ ],
+ tour:[
+  {t:'#t-stats',h:'Your portfolio',p:'Clients, total equity among those who opted in, average rate, and refinance opportunities.'},
+  {t:'#t-activity',h:'Inquiries arrive filled in',p:'When a homeowner taps Message lender, you get their value, balance, equity, and rate.'},
+  {t:'#nav-inquiries',h:'Inquiries',p:'Move each inquiry from New to Contacted to Application to Closed.'},
+  {t:'#nav-clients',h:'Clients',p:'Filter by equity, rate above market, or loan type to find who to call.'},
+  {t:'#nav-broadcast',h:'Broadcast',p:'Send rate alerts. Your compliance footer is added automatically.'},
+  {t:'#nav-settings',h:'Settings',p:'Password, two-step sign-in, notifications, and billing.'}
+ ],
+ checklist:[['Verify NMLS ID','nmls'],['Set compliance footer','compliance'],['Turn on two-step sign-in','2fa'],['Review consent rules','consent'],['Invite partner agents','invite'],['Reply to your first inquiry',null]]
+}};
+
+function taskCount(){const per={'Central AC':2,'Furnace':2,'Heat pump':2,'Mini-split':2,'Swamp cooler':3,'Tank water heater':2,'Tankless water heater':1,'Water softener':2,'Sump pump':1,'Well':1,'Sprinklers':3,'Gutters':2,'Fireplace / chimney':1,'Deck':1,'Pool or hot tub':4,'Smoke detectors':2,'CO detectors':2,'Fire extinguisher':1,'Radon system':1};let n=4;S.d.systems.forEach(s=>n+=per[s]||1);return n}
+
+/* ---------- app mocks for tour + done ---------- */
+function checklistCard(){
+  const f=flows[S.role], done=f.checklist.filter(([_,k])=>k&&!S.d.skipped.has(k)).length;
+  return `<div class="card gs" id="t-gs"><div class="hstack" style="justify-content:space-between"><b>Getting started</b><span class="meta">${done} of ${f.checklist.length}</span></div>
+  <div class="bar" style="margin:8px 0 4px"><i style="width:${done/f.checklist.length*100}%"></i></div>
+  ${f.checklist.map(([t,k])=>{const on=k&&!S.d.skipped.has(k);return `<div class="item"><span class="tick ${on?'on':''}">${on?'✓':''}</span><span style="flex:1">${t}</span>${on?'':`<button class="linkbtn" style="color:var(--accent)" data-resume="${k||''}">${k?'Finish':'Start'}</button>`}</div>`}).join('')}
+  <div class="hstack" style="justify-content:space-between;margin-top:6px"><button class="linkbtn" id="replay">Replay tour</button><button class="linkbtn" id="dismiss">Dismiss</button></div></div>`;
+}
+function homeApp(withList){
+  const tabs=[['Home','home'],['Maintenance','wrench'],['Value','chart'],['Partners','people'],['Profile','user']];
+  return `<div class="scroll"><div class="apphead"><h3>Good morning, ${esc(S.d.name.split(' ')[0]||'there')}</h3><div class="meta">Wednesday, October 28</div></div>
+  <div class="appbody">
+   ${withList?checklistCard():''}
+   <div class="card" id="t-agent"><div class="sec-label" style="margin:0 0 10px">Your agent</div><div class="hstack"><div class="avatar">JM</div><div><b>James Monroe</b><div class="meta">Monroe Realty Group</div></div></div>
+     <div class="chips" style="margin-top:12px"><span class="chip" style="background:var(--accent);color:var(--accent-ink);border-color:var(--accent)">Call</span><span class="chip">Message</span></div></div>
+   <div class="card" id="t-value"><div class="sec-label" style="margin:0 0 4px">Estimated home value</div><div class="big">$487,200</div><div class="up">↑ 2.6% this year</div>
+     ${S.d.bal?`<div class="meta" style="margin-top:6px">Equity $187,200 · Rate ${esc(S.d.rate)}%</div>`:''}</div>
+   <div class="card" id="t-coming"><div class="sec-label" style="margin:0 0 8px">Coming up</div>
+     <div class="task"><span>Replace HVAC air filter<div class="meta">Due Nov 1</div></span><span class="pill warn">Soon</span></div>
+     <div class="task"><span>Winterize sprinklers<div class="meta">Due Nov 8</div></span><span class="pill warn">Soon</span></div>
+     <div class="task"><span>Flush water heater<div class="meta">Due Dec 2</div></span><span class="pill">On track</span></div></div>
+  </div>
+  <nav class="tabbar">${tabs.map(([n,ic],i)=>`<span id="tab-${i}" class="${i?'':'on'}">${icons[ic]}${n}</span>`).join('')}</nav></div>`;
+}
+function deskApp(withList){
+  const ag=S.role==='agent';
+  const nav=ag?[['Dashboard'],['Clients','47','clients'],['Messages','5','messages'],['Broadcast','','broadcast'],['Partners','','partners'],['Settings','','settings']]
+             :[['Dashboard'],['Clients','87','clients'],['Inquiries','3','inquiries'],['Messages','','messages'],['Broadcast','','broadcast'],['Settings','','settings']];
+  const stats=ag?[['Total clients','47','+3 this month'],['Active (30 days)','31','66% engagement'],['At-risk','6','No login 30+ days'],['New inquiries','5','2 refinance signals']]
+               :[['Total clients','87','+5 this month'],['Opted-in equity','$14.2M','61 of 87 clients'],['Avg rate','5.8%','Market 6.1%'],['Refi opportunities','23','Equity over 60%']];
+  const act=ag?[['SC','Sarah Chen — Refinance inquiry','Auto-filled: equity $187K, rate 4.875%','#C4694A'],['MR','Mike Rodriguez — Sell signal','Viewed home value 4 times this week','#3D4B5C'],['JL','Jennifer Liu — Contractor request','Needs a plumber for water heater','#6A4FB3']]
+              :[['SC','Sarah Chen — Refinance','$487,200 value · 4.875% · $187,200 equity','#C4694A'],['MR','Mike Rodriguez — Cash-out refi','$632,000 value · 6.25% · $245,000 equity','#3D4B5C'],['JL','Jennifer Liu — HELOC signal','Viewed equity calculator 8 times','#6A4FB3']];
+  return `<div class="desk-app"><nav class="side"><div class="brand"><i></i>Toft<span class="meta" style="color:inherit;opacity:.6;font-weight:500">${ag?'Agent':'Lender'}</span></div>
+   ${nav.map(([n,b,id],i)=>`<span id="nav-${id||'dash'}" class="${i?'':'on'}">${n}${b?`<small>${b}</small>`:''}</span>`).join('')}</nav>
+   <div class="main"><div class="hstack" style="justify-content:space-between"><h2 style="font-size:20px">Dashboard</h2><button class="btn" style="min-height:0;padding:9px 14px">${ag?'+ Add client':'+ New broadcast'}</button></div>
+   ${withList?checklistCard():''}
+   <div class="stats" id="t-stats">${stats.map(([l,v,m])=>`<div class="card stat"><div class="meta">${l}</div><div class="big" style="font-size:24px">${v}</div><div class="meta">${m}</div></div>`).join('')}</div>
+   <div class="two"><div class="card" id="t-activity"><b>Recent activity</b>${act.map(([i,t,m,c])=>`<div class="act"><div class="avatar" style="background:${c}">${i}</div><div style="min-width:0"><div style="font-weight:600">${t}</div><div class="meta">${m}</div></div></div>`).join('')}</div>
+   <div class="card"><b>${ag?'Client health':'Portfolio health'}</b><div class="meta" style="margin-top:8px">Active ${ag?31:61} · Dormant ${ag?10:19} · At-risk ${ag?6:7}</div></div></div></div></div>`;
+}
+
+/* ---------- render ---------- */
+function render(){
+  const f=flows[S.role];
+  frame.className='frame '+(f.device==='phone'?'phone':'desk');
+  if(S.mode==='setup'){
+    const st=f.steps[S.i], n=f.steps.length;
+    frame.innerHTML=`<div class="scroll"><div class="setup">
+      ${S.i>0?`<div class="progress" aria-label="Step ${S.i} of ${n-1}">${f.steps.slice(1).map((_,j)=>`<i class="${j<S.i?'on':''}"></i>`).join('')}</div>
+      <div class="stephead"><span>${st.label} · ${S.i} of ${n-1}</span>${st.noSkip?'':`<button class="linkbtn" id="skip">Skip for now</button>`}</div>`:''}
+      ${st.title?`<h2>${st.title}</h2>`:''}${st.lede?`<p class="lede">${st.lede}</p>`:''}
+      <div class="body">${st.body()}</div>
+      <div class="foot">${S.i>0?`<button class="btn sec" id="back" aria-label="Back">Back</button>`:''}<button class="btn grow" id="next" ${st.ok()?'':'disabled'}>${st.cta}</button></div>
+    </div></div>`;
+  } else {
+    frame.innerHTML=(f.device==='phone'?homeApp(S.mode==='done'):deskApp(S.mode==='done'))+(S.toast?`<div class="toast">${S.toast}</div>`:'');
+    if(S.mode==='tour') drawTour();
+  }
+  bind();
+}
+function drawTour(){
+  const f=flows[S.role], stop=f.tour[S.tour], el=frame.querySelector(stop.t);
+  const dim=document.createElement('div');dim.className='dim';frame.appendChild(dim);
+  if(el){el.classList.add('spot');el.scrollIntoView({block:'nearest'});}
+  const fr=frame.getBoundingClientRect(), r=el?el.getBoundingClientRect():fr;
+  const low=(r.top+r.height/2-fr.top)>fr.height/2;
+  const c=document.createElement('div');c.className='coach '+(low?'top':'bot');c.setAttribute('role','dialog');c.setAttribute('aria-label','Tour');
+  const last=S.tour===f.tour.length-1;
+  c.innerHTML=`<div class="dots">${f.tour.map((_,i)=>`<i class="${i===S.tour?'on':''}"></i>`).join('')}</div><h4>${stop.h}</h4><p>${stop.p}</p>
+   <div class="foot"><button class="linkbtn" id="tskip">${last?'':'Skip tour'}</button><div class="hstack" style="gap:8px">${S.tour?'<button class="btn sec" id="tback" style="min-height:0;padding:9px 14px">Back</button>':''}<button class="btn" id="tnext" style="min-height:0;padding:9px 16px">${last?'Done':'Next'}</button></div></div>`;
+  frame.appendChild(c);
+  frame.querySelector('#tnext').focus({preventScroll:true});
+}
+
+function go(delta){
+  const f=flows[S.role];
+  S.i+=delta;
+  if(S.i>=f.steps.length){S.mode='tour';S.tour=0;}
+  S.i=Math.max(0,Math.min(S.i,f.steps.length-1));
+  render();
+}
+function finishTour(){S.mode='done';S.toast='You\'re all set. Pick up setup anytime from this card.';render();setTimeout(()=>{S.toast='';if(S.mode==='done')render()},2600)}
+
+function bind(){
+  const on=(id,ev,fn)=>{const e=frame.querySelector(id);if(e)e.addEventListener(ev,fn)};
+  const refreshNext=()=>{const st=flows[S.role].steps[S.i],b=frame.querySelector('#next');if(b)b.disabled=!st.ok()};
+  on('#next','click',()=>{S.d.skipped.delete(flows[S.role].steps[S.i].k);go(1)});
+  on('#back','click',()=>go(-1));
+  on('#skip','click',()=>{S.d.skipped.add(flows[S.role].steps[S.i].k);go(1)});
+  // homeowner
+  on('#pw','input',e=>{S.d.pw=e.target.value;const v=e.target.value;let s=0;if(v.length>=8)s++;if(/\d/.test(v))s++;if(/[^A-Za-z0-9]/.test(v))s++;if(v.length>=12)s++;
+    const m=frame.querySelector('#pwm');m.style.width=(s/4*100)+'%';m.style.background=s<2?'var(--bad)':s<3?'var(--warn)':'var(--good)';
+    frame.querySelector('#pwt').textContent=v.length<8?'Use 8+ characters with a number or symbol.':['','Weak','Okay','Strong','Very strong'][s];refreshNext()});
+  on('#nm','input',e=>S.d.name=e.target.value);
+  on('#em','input',e=>S.d.email=e.target.value);
+  on('#terms','change',e=>{S.d.terms=e.target.checked;refreshNext()});
+  ['#g','#a'].forEach(id=>on(id,'click',()=>{S.d.pw='oauth-signed-in';S.d.terms=true;go(1)}));
+  frame.querySelectorAll('[data-sys]').forEach(b=>b.addEventListener('click',()=>{const x=b.dataset.sys;S.d.systems.has(x)?S.d.systems.delete(x):S.d.systems.add(x);b.setAttribute('aria-pressed',S.d.systems.has(x));frame.querySelector('#tc').textContent=taskCount();refreshNext()}));
+  on('#rt','input',e=>S.d.rate=e.target.value);
+  on('#bl','input',e=>S.d.bal=e.target.value);
+  on('#share','change',e=>S.d.share=e.target.checked);
+  frame.querySelectorAll('[data-n]').forEach(s=>s.addEventListener('change',()=>S.d.notif[s.dataset.n]=s.checked));
+  on('#allow','click',()=>{S.d.allowed=true;render()});
+  // agent
+  frame.querySelectorAll('[data-tier]').forEach(b=>b.addEventListener('click',()=>{S.d.tier=b.dataset.tier;render()}));
+  on('#ph','change',e=>{const file=e.target.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{S.d.photo=r.result;render()};r.readAsDataURL(file)});
+  on('#br','input',e=>S.d.brokerage=e.target.value);
+  on('#lic','input',e=>{S.d.license=e.target.value;refreshNext()});
+  frame.querySelectorAll('[data-area]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.area;S.d.areas.has(a)?S.d.areas.delete(a):S.d.areas.add(a);b.setAttribute('aria-pressed',S.d.areas.has(a))}));
+  on('#otp','input',e=>{e.target.value=e.target.value.replace(/\D/g,'');S.d.otp=e.target.value;frame.querySelector('#codes').hidden=S.d.otp.length!==6;refreshNext()});
+  on('#sample','click',()=>{S.d.imported=true;render()});
+  on('#csv','change',()=>{S.d.imported=true;render()});
+  on('#reimp','click',()=>{S.d.imported=false;render()});
+  frame.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{const p=b.dataset.p;S.d.partners.has(p)?S.d.partners.delete(p):S.d.partners.add(p);render()}));
+  // lender
+  on('#nmls','input',e=>{S.d.nmls=e.target.value.replace(/\D/g,'');e.target.value=S.d.nmls;refreshNext()});
+  on('#co','input',e=>S.d.company=e.target.value);
+  on('#ack','change',e=>{S.d.ack=e.target.checked;refreshNext()});
+  on('#inv','input',e=>S.d.invites=e.target.value);
+  // tour + done
+  on('#tnext','click',()=>{S.tour<flows[S.role].tour.length-1?(S.tour++,render()):finishTour()});
+  on('#tback','click',()=>{S.tour--;render()});
+  on('#tskip','click',finishTour);
+  on('#replay','click',()=>{S.mode='tour';S.tour=0;render()});
+  on('#dismiss','click',()=>{const c=frame.querySelector('#t-gs');if(c)c.hidden=true});
+  frame.querySelectorAll('[data-resume]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.resume;const idx=flows[S.role].steps.findIndex(s=>s.k===k);if(idx>=0){S.mode='setup';S.i=idx;render()}else{S.toast='Opens that screen in the full app';render();setTimeout(()=>{S.toast='';render()},1800)}}));
+}
+
+function setRole(r){
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===r));
+  S=fresh(r);render();
+  try{localStorage.setItem('toft-ob-role',r)}catch(e){}
+}
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setRole(b.dataset.role)));
+$('#restart').addEventListener('click',()=>setRole(S.role));
+window.addEventListener('resize',()=>{if(S&&S.mode==='tour')render()});
+let start='homeowner';try{start=localStorage.getItem('toft-ob-role')||'homeowner'}catch(e){}
+setRole(flows[start]?start:'homeowner');
+</script>
+
+</body></html>
