@@ -1,6 +1,5 @@
 "use client";
 
-import { AppShell } from "@/components/AppShell";
 import { AuthGate } from "@/components/AuthGate";
 import { DemoBanner } from "@/components/DemoBanner";
 
@@ -8,10 +7,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <AuthGate allow={["homeowner"]}>
       {() => (
-        <AppShell variant="homeowner">
+        <div className="toft-app-frame">
           <DemoBanner />
           {children}
-        </AppShell>
+        </div>
       )}
     </AuthGate>
   );

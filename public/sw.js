@@ -1,8 +1,9 @@
-const CACHE = "toft-shell-v2";
+const CACHE = "toft-shell-v3";
 const SHELL = [
   "/",
   "/login",
   "/signup",
+  "/install",
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",

@@ -31,12 +31,8 @@ export function AuthGate({
           router.replace("/onboarding");
           return;
         }
-        if (!allow.includes(session.profile.role) && session.profile.role !== "lender") {
+        if (!allow.includes(session.profile.role)) {
           router.replace(destinationForProfile(session.profile));
-          return;
-        }
-        if (session.profile.role === "lender") {
-          router.replace("/login");
           return;
         }
         setProfile(session.profile);

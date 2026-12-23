@@ -3,15 +3,14 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
-import { Logo } from "@/components/Logo";
 import { previewInvite, signUpWithPassword } from "@/lib/data";
 import { setPendingInviteToken } from "@/lib/demo-store";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import type { InvitePreview } from "@/lib/types";
+import type { InvitePreview, Role } from "@/lib/types";
 
 export default function SignupPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate" />}>
+    <Suspense fallback={<div className="login-screen" />}>
       <SignupForm />
     </Suspense>
   );
@@ -22,7 +21,7 @@ function SignupForm() {
   const params = useSearchParams();
   const inviteToken = params.get("invite");
   const configured = isSupabaseConfigured();
-  const [role, setRole] = useState<"homeowner" | "agent">(inviteToken ? "homeowner" : "homeowner");
+  const [role, setRole] = useState<Role>("homeowner");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,23 +47,14 @@ function SignupForm() {
     setError(null);
     setNotice(null);
     if (!configured) {
-      setError("Supabase keys are not set yet. Use Try Demo Mode from the login screen.");
+      setError("Supabase keys are not set yet. Use Demo Mode from the login screen.");
       return;
     }
     setBusy(true);
     try {
-      const result = await signUpWithPassword({
-        email,
-        password,
-        fullName,
-        role,
-        inviteToken,
-      });
-      if (result.session) {
-        router.push("/onboarding");
-      } else {
-        setNotice("Check your email to confirm the account, then sign in.");
-      }
+      const result = await signUpWithPassword({ email, password, fullName, role, inviteToken });
+      if (result.session) router.push("/onboarding");
+      else setNotice("Check your email to confirm the account, then sign in.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to create the account.");
     } finally {
@@ -73,83 +63,37 @@ function SignupForm() {
   }
 
   return (
-    <main className="safe-top mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center overflow-x-hidden bg-slate px-5 py-8">
-      <div className="mb-6 flex flex-col items-center text-center">
-        <Logo light />
-        <p className="mt-3 text-sm text-white/60">Create your Toft account</p>
+    <main className="login-screen">
+      <div className="login-logo">
+        <span className="login-logo-title">Toft</span>
       </div>
-      <form onSubmit={onSubmit} className="rounded-2xl bg-offwhite p-5 shadow-xl">
-        <h1 className="text-xl font-semibold text-slate">Get started</h1>
+      <form className="login-card" onSubmit={onSubmit}>
+        <div className="login-title">Create your account</div>
         {invite ? (
-          <p className="mt-2 rounded-xl bg-[#FFF7F5] px-3 py-2 text-sm text-slate">
-            {invite.agent_name ?? "Your agent"} invited you to Toft
-            {invite.home_address ? ` for ${invite.home_address}` : ""}.
+          <p style={{ fontSize: 13, background: "#FFF7F5", padding: 10, borderRadius: 10 }}>
+            {invite.agent_name ?? "Your agent"} invited you to Toft{invite.home_address ? ` for ${invite.home_address}` : ""}.
           </p>
         ) : (
-          <p className="mt-1 text-sm text-muted">Choose Homeowner or Agent, then create your login.</p>
+          <div className="login-sub">Choose a role, then create your login.</div>
         )}
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => setRole("homeowner")}
-            className={`rounded-xl border px-3 py-3 text-sm font-medium ${
-              role === "homeowner" ? "border-terracotta bg-white" : "border-black/10 bg-[#EDE9E2] text-muted"
-            }`}
-          >
-            Homeowner
-          </button>
-          <button
-            type="button"
-            onClick={() => setRole("agent")}
-            className={`rounded-xl border px-3 py-3 text-sm font-medium ${
-              role === "agent" ? "border-terracotta bg-white" : "border-black/10 bg-[#EDE9E2] text-muted"
-            }`}
-          >
-            Agent
-          </button>
+        <div className="login-role-row">
+          {(["homeowner", "agent", "lender"] as Role[]).map((item) => (
+            <button key={item} type="button" className={`login-role-btn ${role === item ? "sel" : ""}`} onClick={() => setRole(item)}>
+              <span className="login-role-label">{item}</span>
+            </button>
+          ))}
         </div>
-        <label className="mt-4 block text-xs font-medium text-slate">
-          Full name
-          <input
-            className="mt-1 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm outline-none focus:border-terracotta"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            required
-          />
-        </label>
-        <label className="mt-3 block text-xs font-medium text-slate">
-          Email address
-          <input
-            className="mt-1 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm outline-none focus:border-terracotta"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </label>
-        <label className="mt-3 block text-xs font-medium text-slate">
-          Password
-          <input
-            className="mt-1 h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm outline-none focus:border-terracotta"
-            type="password"
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
-        {error ? <p className="mt-3 text-sm text-[#993C1D]">{error}</p> : null}
-        {notice ? <p className="mt-3 text-sm text-[#3B6D11]">{notice}</p> : null}
-        <button
-          type="submit"
-          disabled={busy}
-          className="mt-4 w-full rounded-xl bg-terracotta py-3 text-sm font-semibold text-white disabled:opacity-60"
-        >
+        <input className="login-input" placeholder="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+        <input className="login-input" style={{ marginTop: 8 }} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <input className="login-input" style={{ marginTop: 8 }} type="password" minLength={8} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        {error ? <p style={{ color: "#993C1D", fontSize: 13, marginTop: 8 }}>{error}</p> : null}
+        {notice ? <p style={{ color: "#3B6D11", fontSize: 13, marginTop: 8 }}>{notice}</p> : null}
+        <button className="login-btn" type="submit" disabled={busy}>
           {busy ? "Creating account…" : "Create account"}
         </button>
-        <p className="mt-4 text-center text-sm text-muted">
+        <p style={{ marginTop: 16, textAlign: "center", fontSize: 13 }}>
           Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-terracotta">
+          <Link href="/login" style={{ color: "#C4694A", fontWeight: 600 }}>
             Sign in
           </Link>
         </p>
