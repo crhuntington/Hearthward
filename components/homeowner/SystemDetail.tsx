@@ -202,7 +202,7 @@ export function SystemDetail({
               type="button"
               className="slog-edit-btn"
               onClick={() => setEditing(log.id)}
-              style={{ position: "static", fontSize: 16, color: "#8C8478", padding: "0 2px" }}
+              style={{ position: "static", fontSize: 16, color: "#8C8478", padding: "0 4px", minWidth: 32, minHeight: 32 }}
             >
               ✎
             </button>

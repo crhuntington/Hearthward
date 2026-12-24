@@ -433,9 +433,9 @@ function MortgageCard({ home, onReload }: { home: Home | null; onReload: () => P
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             <button
               type="button"
+              className="mort-help-btn"
               aria-label="Where to find this info"
               onClick={() => setTip((value) => !value)}
-              style={{ width: 22, height: 22, minWidth: 22, borderRadius: "50%", background: "#EDE9E2", border: "none", fontSize: 12, fontWeight: 700, color: "#3D4B5C", lineHeight: "22px", padding: 0 }}
             >
               ?
             </button>
@@ -801,14 +801,27 @@ function DocumentVault({
 }) {
   const [open, setOpen] = useState(true);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const rows =
-    documents.length > 0
-      ? documents
-      : ([
-          { id: "empty-insp", home_id: home?.id ?? "", name: "Home Inspection Report", category: "Inspection", file_name: null, file_size: null, mime_type: null, uploaded_at: "", notes: "Not uploaded yet", created_at: "" },
-          { id: "empty-close", home_id: home?.id ?? "", name: "Closing Disclosure", category: "Closing", file_name: null, file_size: null, mime_type: null, uploaded_at: "", notes: "Not uploaded yet", created_at: "" },
-          { id: "empty-ins", home_id: home?.id ?? "", name: "Homeowners Insurance", category: "Insurance", file_name: null, file_size: null, mime_type: null, uploaded_at: "", notes: "Not uploaded yet", created_at: "" },
-        ] as HomeDocument[]);
+  const standard = ["Home Inspection Report", "Closing Disclosure", "Homeowners Insurance"];
+  const rows = [
+    ...documents,
+    ...standard
+      .filter((name) => !documents.some((doc) => doc.name === name))
+      .map(
+        (name) =>
+          ({
+            id: `missing-${name}`,
+            home_id: home?.id ?? "",
+            name,
+            category: name,
+            file_name: null,
+            file_size: null,
+            mime_type: null,
+            uploaded_at: "",
+            notes: "Not uploaded yet",
+            created_at: "",
+          }) as HomeDocument,
+      ),
+  ];
   return (
     <>
       <div className="sl">Document vault</div>
