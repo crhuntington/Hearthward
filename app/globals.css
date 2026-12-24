@@ -231,9 +231,30 @@ button {
   }
 }
 
+.profile-grid,
+.plan-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.plan-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.login-card {
+  max-width: 480px;
+}
+
+.login-role-row,
+.login-demo-row {
+  flex-wrap: wrap;
+}
+
 @media (max-width: 899px) {
   .agent-portal,
-  .lender-portal {
+  .lender-portal,
+  .admin-portal {
     flex-direction: column;
     min-height: 0;
     height: 100%;
@@ -241,13 +262,15 @@ button {
   }
 
   .agent-sidebar,
-  .lender-sidebar {
+  .lender-sidebar,
+  .admin-sidebar {
     width: 100%;
     min-height: 0;
   }
 
   .agent-nav,
-  .lender-nav {
+  .lender-nav,
+  .admin-nav {
     display: flex;
     overflow-x: auto;
     padding: 8px;
@@ -255,7 +278,8 @@ button {
   }
 
   .agent-nav-item,
-  .lender-nav-item {
+  .lender-nav-item,
+  .admin-nav-item {
     width: auto;
     white-space: nowrap;
     padding: 8px 12px;
@@ -263,13 +287,89 @@ button {
   }
 
   .agent-stat-grid,
-  .lender-stat-grid {
-    grid-template-columns: 1fr 1fr;
+  .lender-stat-grid,
+  .admin-stat-grid,
+  .agent-two-col,
+  .agent-three-col,
+  .lender-two-col,
+  .admin-two-col,
+  .profile-grid,
+  .plan-grid,
+  .agent-msg-grid,
+  .lender-msg-grid,
+  .abp-body {
+    grid-template-columns: 1fr;
   }
 
   .agent-content,
-  .lender-content {
+  .lender-content,
+  .admin-content {
     padding: 16px;
+  }
+
+  .client-detail-panel,
+  .lender-detail-panel,
+  .admin-detail-panel,
+  .invite-modal {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .agent-topbar,
+  .lender-topbar,
+  .admin-topbar {
+    padding: 0 16px;
+  }
+
+  .agent-sidebar-user,
+  .lender-sidebar-footer > div:first-child,
+  .admin-sidebar-footer > div:first-child,
+  .admin-sidebar-footer > span {
+    display: none;
+  }
+
+  .agent-sidebar-footer,
+  .lender-sidebar-footer,
+  .admin-sidebar-footer {
+    padding: 8px 12px 12px;
+  }
+
+  .agent-nav,
+  .lender-nav,
+  .admin-nav {
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+  }
+
+  .bulk-bar,
+  .lender-bulk-bar {
+    flex-wrap: wrap;
+  }
+
+  .filter-row {
+    flex-wrap: wrap;
+  }
+
+  .filter-input,
+  .filter-select,
+  .lender-search-wrap,
+  .client-search-wrap {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .abp-type-grid,
+  .abp-channel-row,
+  .abp-schedule-row,
+  .abp-actions {
+    grid-template-columns: 1fr;
+    flex-wrap: wrap;
+  }
+
+  .agent-content,
+  .lender-content,
+  .admin-content,
+  .abp-body {
+    overflow-x: hidden;
   }
 }
 

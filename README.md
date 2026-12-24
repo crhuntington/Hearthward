@@ -4,8 +4,8 @@ Installable home app for homeowners, agents, and lenders. This repository holds 
 
 ## What you can do
 
-- Sign up or sign in as a homeowner, agent, or lender
-- Use **Demo: Homeowner / Agent / Lender** on `/login` even before Supabase keys are configured
+- Sign up or sign in as a homeowner, agent, lender, or admin
+- Use **Demo: Homeowner / Agent / Lender / Admin** on `/login` even before Supabase keys are configured
 - Complete first-login onboarding (home details, 14 systems, mortgage, install)
 - Use the full Home, Maintenance, Value, Partners, and Profile tabs
 - Invite homeowners from the agent portal with a `/signup?invite=<token>` link and QR code
@@ -31,7 +31,7 @@ Home-screen icons live in `public/icons/` (`icon-192.png`, `icon-512.png`, maska
 cp .env.example .env.local
 ```
 
-3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `supabase/migrations/002_full_app_schema.sql`, then `supabase/migrations/003_properties_shared_access.sql`, then `supabase/migrations/004_homeowner_parity.sql`, in the SQL editor.
+3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `002_full_app_schema.sql`, `003_properties_shared_access.sql`, `004_homeowner_parity.sql`, and `005_portal_parity.sql`, in the SQL editor.
 4. In Supabase Auth, enable Email provider. For the fastest local loop, you can disable email confirmation.
 5. Paste the project URL and anon key into `.env.local`.
 6. Install and run:

@@ -13,7 +13,6 @@ import type {
   Home,
   HomeDocument,
   HomeSystem,
-  Inquiry,
   MaintenanceTask,
   MessageThread,
   Profile,
@@ -21,8 +20,9 @@ import type {
   SharedAccessMember,
 } from "@/lib/types";
 import { defaultsForRole } from "@/lib/access";
+import { seedAgentBroadcasts, seedAgentMessages, seedLenderInquiries, seedLenderMessages, seedPortalClients } from "@/lib/portal-store";
 
-const STORAGE_KEY = "toft.demo.state.v4";
+const STORAGE_KEY = "toft.demo.state.v5";
 const SESSION_KEY = "toft.demo.session";
 const INVITE_KEY = "toft.pendingInvite";
 
@@ -87,38 +87,6 @@ function seedBroadcasts(): Broadcast[] {
       body: "Inventory is up 18% versus last year. Happy to walk through what that means for your equity.",
       audience: "All clients",
       status: "sent",
-      created_at: nowISO(),
-    },
-  ];
-}
-
-function seedInquiries(): Inquiry[] {
-  return [
-    {
-      id: "inq-1",
-      name: "Sarah Chen",
-      initials: "SC",
-      type: "Refinance",
-      detail: "Auto-filled inquiry · $487,200 value · 4.875% rate · $187,200 equity",
-      status: "new",
-      created_at: nowISO(),
-    },
-    {
-      id: "inq-2",
-      name: "Mike Rodriguez",
-      initials: "MR",
-      type: "Cash-out Refi",
-      detail: "Auto-filled inquiry · $632,000 value · 6.25% rate · $245,000 equity",
-      status: "contacted",
-      created_at: nowISO(),
-    },
-    {
-      id: "inq-3",
-      name: "Jennifer Liu",
-      initials: "JL",
-      type: "HELOC",
-      detail: "Viewed equity calculator 8 times this month",
-      status: "new",
       created_at: nowISO(),
     },
   ];
@@ -496,7 +464,6 @@ function docSeed(
 }
 
 function seedAgent(): DemoState {
-  const homeowner = seedHomeowner();
   const profile: Profile = {
     id: "demo-agent",
     email: "james@monroerealty.com",
@@ -508,43 +475,7 @@ function seedAgent(): DemoState {
     created_at: nowISO(),
   };
 
-  const sarah: Profile = homeowner.profile;
-  const mike: Profile = {
-    id: "demo-homeowner-2",
-    email: "mike.r@email.com",
-    full_name: "Mike Rodriguez",
-    role: "homeowner",
-    company: null,
-    phone: "801-555-0172",
-    onboarding_completed: true,
-    created_at: nowISO(),
-  };
-
-  const clients: AgentClient[] = [
-    { owner: sarah, home: homeowner.home! },
-    {
-      owner: mike,
-      home: {
-        id: "demo-home-2",
-        owner_id: mike.id,
-        agent_id: profile.id,
-        name: "Canyon Road",
-        address: "88 Canyon Rd",
-        city: "Sandy",
-        state: "UT",
-        zip: "84070",
-        year_built: 2006,
-        sqft: 1980,
-        home_type: "Single family",
-        created_at: nowISO(),
-        estimated_value: 632000,
-        purchase_price: 510000,
-        mortgage_balance: 387000,
-        interest_rate: 6.25,
-        monthly_payment: 2380,
-      },
-    },
-  ];
+  const clients: AgentClient[] = seedPortalClients();
 
   const invites: AgentInvite[] = [
     {
@@ -573,8 +504,8 @@ function seedAgent(): DemoState {
     agent: profile,
     partners: TRUSTED_PARTNERS,
     posts: DEFAULT_POSTS,
-    messages: seedMessages(),
-    broadcasts: seedBroadcasts(),
+    messages: seedAgentMessages(),
+    broadcasts: seedAgentBroadcasts(),
     inquiries: [],
     members: [],
     documents: [],
@@ -610,30 +541,35 @@ function seedLender(): DemoState {
     ...agent,
     role: "lender",
     profile,
-    inquiries: seedInquiries(),
-    messages: [
-      {
-        id: "msg-sc-l",
-        name: "Sarah Chen",
-        initials: "SC",
-        preview: "Auto-filled refinance inquiry",
-        type: "refinance",
-        unread: true,
-        messages: [
-          {
-            from: "them",
-            body: "Value $487,200 · balance $300,000 · equity $187,200 · rate 4.875%. I'd like a refinance quote.",
-            at: "Today 9:32 AM",
-          },
-        ],
-      },
-    ],
+    inquiries: seedLenderInquiries(),
+    messages: seedLenderMessages(),
+    broadcasts: seedAgentBroadcasts(),
+  };
+}
+
+function seedAdmin(): DemoState {
+  const agent = seedAgent();
+  const profile: Profile = {
+    id: "demo-admin",
+    email: "alex@toft.com",
+    full_name: "Alex Rivera",
+    role: "admin",
+    company: "Toft",
+    phone: "801-555-0100",
+    onboarding_completed: true,
+    created_at: nowISO(),
+  };
+  return {
+    ...agent,
+    role: "admin",
+    profile,
   };
 }
 
 function seedFor(role: DemoRole): DemoState {
   if (role === "agent") return seedAgent();
   if (role === "lender") return seedLender();
+  if (role === "admin") return seedAdmin();
   return seedHomeowner();
 }
 
@@ -645,7 +581,7 @@ export function isDemoSession(): boolean {
 export function getDemoRole(): DemoRole | null {
   if (typeof window === "undefined") return null;
   const value = window.localStorage.getItem(SESSION_KEY);
-  if (value === "homeowner" || value === "agent" || value === "lender") return value;
+  if (value === "homeowner" || value === "agent" || value === "lender" || value === "admin") return value;
   return null;
 }
 
