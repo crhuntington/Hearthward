@@ -7,15 +7,20 @@ import type {
   AgentInvite,
   Appliance,
   Broadcast,
+  ConnectedLender,
   DemoRole,
   DemoState,
   Home,
+  HomeDocument,
   HomeSystem,
   Inquiry,
   MaintenanceTask,
   MessageThread,
   Profile,
+  ServiceLog,
+  SharedAccessMember,
 } from "@/lib/types";
+import { defaultsForRole } from "@/lib/access";
 
 const STORAGE_KEY = "toft.demo.state";
 const SESSION_KEY = "toft.demo.session";
@@ -165,9 +170,57 @@ function seedHomeowner(): DemoState {
     lot_size: "0.18 acres",
     lender_name: "First National Bank",
     loan_term: 30,
+    loan_term_years: 30,
     origination_date: "March 15, 2019",
+    loan_origination_date: "March 15, 2019",
     property_tax: 2440,
+    annual_property_tax: 2440,
     insurance: 1044,
+    annual_insurance: 1044,
+    nickname: "The Maple House",
+    property_type: "Primary",
+    invite_code: "HW-HH-9214",
+    lender_toft_id: "HW-LND-7392",
+    lender_connected: true,
+    agent_connected: true,
+  };
+
+  const rental: Home = {
+    id: "demo-home-rental",
+    owner_id: profile.id,
+    agent_id: agent.id,
+    name: "Oak Avenue Rental",
+    nickname: "Oak Avenue Rental",
+    address: "456 Oak Avenue",
+    city: "Salt Lake City",
+    state: "UT",
+    zip: "84102",
+    year_built: 2011,
+    sqft: 1680,
+    home_type: "Townhome",
+    created_at: nowISO(),
+    estimated_value: 412000,
+    purchase_price: 355000,
+    mortgage_balance: 248000,
+    interest_rate: 5.125,
+    monthly_payment: 1420,
+    bedrooms: 3,
+    bathrooms: 2,
+    lot_size: "0.08 acres",
+    lender_name: "First National Bank",
+    loan_term: 30,
+    loan_term_years: 30,
+    origination_date: "June 2, 2021",
+    loan_origination_date: "June 2, 2021",
+    property_tax: 1980,
+    annual_property_tax: 1980,
+    insurance: 920,
+    annual_insurance: 920,
+    property_type: "Rental",
+    invite_code: "HW-HH-9214",
+    lender_toft_id: "HW-LND-7392",
+    lender_connected: true,
+    agent_connected: true,
   };
 
   const enabled = new Set(
@@ -176,40 +229,15 @@ function seedHomeowner(): DemoState {
     ),
   );
 
-  const systems: HomeSystem[] = HOME_SYSTEMS.map((item) => ({
-    id: `sys-${item.key}`,
-    home_id: home.id,
-    system_key: item.key,
-    name: item.name,
-    category: item.category,
-    enabled: enabled.has(item.key),
-    install_year: item.key === "furnace" ? 2019 : item.key === "waterheater" ? 2016 : 1998,
-    brand: item.key === "furnace" ? "Carrier" : item.key === "ac" ? "Trane" : null,
-    model: item.key === "furnace" ? "59TP6060V17" : null,
-    notes: item.key === "furnace" ? "Tune-up done last fall." : null,
-    is_custom: false,
-    created_at: nowISO(),
-  }));
+  const systems: HomeSystem[] = [
+    ...seedSystems(home.id, enabled, "sys"),
+    ...seedSystems(rental.id, enabled, "sys-rental"),
+  ];
 
-  const tasks: MaintenanceTask[] = templatesForSystems([...enabled]).map((template, index) => {
-    const system = systems.find((item) => item.system_key === template.systemKey)!;
-    const due = addDays(template.dueInDays);
-    return withComputedStatus({
-      id: `task-${index + 1}`,
-      home_id: home.id,
-      system_id: system.id,
-      title: template.title,
-      description: template.description,
-      season: template.season,
-      frequency: template.frequency,
-      due_date: due,
-      status: "upcoming",
-      completed_at: null,
-      completed_notes: null,
-      completed_cost: null,
-      created_at: nowISO(),
-    });
-  });
+  const tasks: MaintenanceTask[] = [
+    ...seedTasks(home.id, systems.filter((item) => item.home_id === home.id), [...enabled], "task"),
+    ...seedTasks(rental.id, systems.filter((item) => item.home_id === rental.id), [...enabled], "task-rental"),
+  ];
 
   tasks.push(
     withComputedStatus({
@@ -245,10 +273,88 @@ function seedHomeowner(): DemoState {
     },
   ];
 
+  const members: SharedAccessMember[] = [
+    memberSeed({
+      id: "mem-mc",
+      owner_id: profile.id,
+      home_id: home.id,
+      name: "Michael Chen",
+      email: "michael@email.com",
+      role: "Partner",
+      status: "joined",
+      joined_at: "2024-03-12T00:00:00.000Z",
+    }),
+    memberSeed({
+      id: "mem-ec",
+      owner_id: profile.id,
+      home_id: home.id,
+      name: "Emma Chen",
+      email: "emma@email.com",
+      role: "Family",
+      status: "pending",
+    }),
+    memberSeed({
+      id: "mem-jd",
+      owner_id: profile.id,
+      home_id: rental.id,
+      name: "Jake Davis",
+      email: "jake@email.com",
+      role: "Tenant",
+      status: "joined",
+      joined_at: "2025-01-08T00:00:00.000Z",
+      access_expires: "2025-12-31",
+      lease_note: "Lease ends Dec 2025",
+    }),
+  ];
+
+  const documents: HomeDocument[] = [
+    docSeed(home.id, "doc-insp", "Home Inspection Report", "Inspection", "inspection.pdf", "4.2 MB", "Mar 2019"),
+    docSeed(home.id, "doc-close", "Closing Disclosure", "Closing", "closing.pdf", "1.8 MB", "Mar 2019"),
+    docSeed(home.id, "doc-ins", "Homeowners Insurance", "Insurance", "insurance.pdf", "2.1 MB", "Jan 2025"),
+    docSeed(rental.id, "doc-rental-lease", "Lease agreement", "Other", "lease.pdf", "640 KB", "Jan 2025"),
+  ];
+
+  const serviceLogs: ServiceLog[] = [
+    {
+      id: "slog-1",
+      home_id: home.id,
+      system_id: "sys-furnace",
+      title: "Annual tune-up",
+      notes: "Cleaned heat exchanger, checked igniter, replaced capacitor.",
+      service_date: "2023-10-14",
+      cost: 189,
+      kind: "Pro service",
+      created_at: nowISO(),
+    },
+    {
+      id: "slog-2",
+      home_id: home.id,
+      system_id: "sys-furnace",
+      title: "Filter replaced",
+      notes: "3M Filtrete MERV-11.",
+      service_date: "2024-01-08",
+      cost: 28,
+      kind: "DIY",
+      created_at: nowISO(),
+    },
+  ];
+
+  const lender: ConnectedLender = {
+    name: "Rachel Barnes",
+    company: "First National Bank",
+    toft_id: "HW-LND-7392",
+    nmls: "204817",
+    phone: "801-555-0294",
+    email: "rachel@firstnational.com",
+    website: "firstnational.com",
+  };
+
   return {
     role: "homeowner",
     profile,
     home,
+    homes: [home, rental],
+    activeHomeId: home.id,
     systems,
     tasks,
     appliances,
@@ -260,6 +366,96 @@ function seedHomeowner(): DemoState {
     messages: seedMessages(),
     broadcasts: seedBroadcasts(),
     inquiries: [],
+    members,
+    documents,
+    serviceLogs,
+    inviteCode: "HW-HH-9214",
+    lender,
+    agentConnected: true,
+    lenderConnected: true,
+  };
+}
+
+function seedSystems(homeId: string, enabled: Set<string>, prefix: string): HomeSystem[] {
+  return HOME_SYSTEMS.map((item) => ({
+    id: `${prefix}-${item.key}`,
+    home_id: homeId,
+    system_key: item.key,
+    name: item.name,
+    category: item.category,
+    enabled: enabled.has(item.key),
+    install_year: item.key === "furnace" ? 2019 : item.key === "waterheater" ? 2016 : 1998,
+    brand: item.key === "furnace" ? "Carrier" : item.key === "ac" ? "Trane" : item.key === "filter" ? "3M Filtrete" : null,
+    model: item.key === "furnace" ? "59TP6060V17" : item.key === "filter" ? "20 x 25 x 1 in." : null,
+    notes: item.key === "furnace" ? "Tune-up done last fall." : null,
+    is_custom: false,
+    created_at: nowISO(),
+    photos: [],
+    details: (item.key === "filter" ? { Size: "20 x 25 x 1 in.", "MERV Rating": "MERV 11" } : {}) as Record<string, string>,
+  }));
+}
+
+function seedTasks(
+  homeId: string,
+  systems: HomeSystem[],
+  enabledKeys: string[],
+  prefix: string,
+): MaintenanceTask[] {
+  return templatesForSystems(enabledKeys).map((template, index) => {
+    const system = systems.find((item) => item.system_key === template.systemKey)!;
+    const due = addDays(template.dueInDays);
+    return withComputedStatus({
+      id: `${prefix}-${index + 1}`,
+      home_id: homeId,
+      system_id: system.id,
+      title: template.title,
+      description: template.description,
+      season: template.season,
+      frequency: template.frequency,
+      due_date: due,
+      status: "upcoming",
+      completed_at: null,
+      completed_notes: null,
+      completed_cost: null,
+      created_at: nowISO(),
+    });
+  });
+}
+
+function memberSeed(
+  input: Partial<SharedAccessMember> & Pick<SharedAccessMember, "id" | "owner_id" | "home_id" | "name" | "role" | "status">,
+): SharedAccessMember {
+  return {
+    email: null,
+    joined_at: null,
+    access_expires: null,
+    lease_note: null,
+    created_at: nowISO(),
+    ...defaultsForRole(input.role),
+    ...input,
+  };
+}
+
+function docSeed(
+  homeId: string,
+  id: string,
+  name: string,
+  category: string,
+  fileName: string,
+  fileSize: string,
+  note: string,
+): HomeDocument {
+  return {
+    id,
+    home_id: homeId,
+    name,
+    category,
+    file_name: fileName,
+    file_size: fileSize,
+    mime_type: "application/pdf",
+    uploaded_at: nowISO(),
+    notes: note,
+    created_at: nowISO(),
   };
 }
 
@@ -331,6 +527,8 @@ function seedAgent(): DemoState {
     role: "agent",
     profile,
     home: null,
+    homes: [],
+    activeHomeId: null,
     systems: [],
     tasks: [],
     appliances: [],
@@ -342,6 +540,13 @@ function seedAgent(): DemoState {
     messages: seedMessages(),
     broadcasts: seedBroadcasts(),
     inquiries: [],
+    members: [],
+    documents: [],
+    serviceLogs: [],
+    inviteCode: "HW-HH-9214",
+    lender: null,
+    agentConnected: false,
+    lenderConnected: false,
   };
 }
 
@@ -462,15 +667,32 @@ export function lookupDemoInvite(token: string) {
 
 function hydrate(state: DemoState): DemoState {
   const seeded = seedFor(state.role);
+  const homes = state.homes?.length ? state.homes : state.home ? [state.home, ...(seeded.homes.filter((item) => item.id !== state.home?.id))] : seeded.homes;
+  const activeHomeId = state.activeHomeId && homes.some((item) => item.id === state.activeHomeId) ? state.activeHomeId : homes[0]?.id ?? null;
+  const home = homes.find((item) => item.id === activeHomeId) ?? state.home ?? seeded.home;
+  const systems = state.systems?.length ? state.systems : seeded.systems;
+  const missingRentalSystems =
+    homes.some((item) => item.id === "demo-home-rental") && !systems.some((item) => item.home_id === "demo-home-rental");
   return {
     ...seeded,
     ...state,
+    homes,
+    activeHomeId,
+    home,
+    systems: missingRentalSystems ? [...systems, ...seeded.systems.filter((item) => item.home_id === "demo-home-rental")] : systems,
     partners: state.partners?.length ? state.partners : seeded.partners,
     posts: state.posts?.length ? state.posts : seeded.posts,
     messages: state.messages?.length ? state.messages : seeded.messages,
     broadcasts: state.broadcasts ?? seeded.broadcasts,
     inquiries: state.inquiries ?? seeded.inquiries,
-    tasks: (state.tasks ?? []).map((task) => withComputedStatus(task)),
+    members: state.members?.length ? state.members : seeded.members,
+    documents: state.documents?.length ? state.documents : seeded.documents,
+    serviceLogs: state.serviceLogs?.length ? state.serviceLogs : seeded.serviceLogs,
+    inviteCode: state.inviteCode || seeded.inviteCode,
+    lender: state.lender ?? seeded.lender,
+    agentConnected: state.agentConnected ?? seeded.agentConnected,
+    lenderConnected: state.lenderConnected ?? seeded.lenderConnected,
+    tasks: (state.tasks?.length ? state.tasks : seeded.tasks).map((task) => withComputedStatus(task)),
   };
 }
 

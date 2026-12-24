@@ -3,6 +3,8 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DesktopStage } from "@/components/DesktopStage";
+import { ProfileTab } from "@/components/homeowner/ProfileTab";
+import { SystemDetail } from "@/components/homeowner/SystemDetail";
 import { InstallModal } from "@/components/InstallPanel";
 import { BOOSTERS } from "@/lib/boosters";
 import { HOME_SYSTEMS, SYSTEM_CATEGORIES, APPLIANCE_CATEGORIES } from "@/lib/catalog";
@@ -12,17 +14,17 @@ import {
   addHomePartner,
   markTaskDone,
   requestPartnerQuote,
+  resetSystemSchedule,
   signOutEverywhere,
   switchPortal,
   toggleSystem,
   updateHome,
-  updateSystemDetails,
 } from "@/lib/data";
 import { currentSeason, formatDisplayDate, greetingForHour, todayISO } from "@/lib/dates";
 import { initials, money, monthlyPayment, pct } from "@/lib/money";
 import { PARTNER_CATEGORIES } from "@/lib/partners";
 import { useHomeowner } from "@/lib/useHomeowner";
-import type { DemoRole, Home, HomeSystem, MaintenanceTask, Partner } from "@/lib/types";
+import type { Home, HomeSystem, MaintenanceTask, Partner, ServiceLog } from "@/lib/types";
 
 type Tab = "home" | "maint" | "value" | "partners" | "profile";
 
@@ -59,6 +61,7 @@ export function HomeownerApp() {
         <div className="scroll" ref={scrollRef}>
           {tab === "home" ? (
             <HomeTab
+              key={home?.id ?? "home"}
               firstName={firstName}
               bundleAgent={bundle.agent}
               value={value}
@@ -71,19 +74,34 @@ export function HomeownerApp() {
             />
           ) : null}
           {tab === "maint" ? (
-            <MaintTab bundleSystems={bundle.systems} tasks={bundle.tasks} appliances={bundle.appliances} onReload={reload} onSheet={setSheet} />
+            <MaintTab
+              key={home?.id ?? "maint"}
+              bundleSystems={bundle.systems}
+              tasks={bundle.tasks}
+              appliances={bundle.appliances}
+              serviceLogs={bundle.serviceLogs}
+              onReload={reload}
+              onSheet={setSheet}
+            />
           ) : null}
           {tab === "value" ? (
-            <ValueTab home={home} value={value} balance={balance} rate={rate} onSave={reload} onTab={setTab} />
+            <ValueTab
+              key={home?.id ?? "value"}
+              home={home}
+              value={value}
+              balance={balance}
+              rate={rate}
+              agentName={bundle.agent?.full_name ?? "James Monroe"}
+              lenderName={bundle.lender?.name ?? "Rachel Barnes"}
+              onSave={reload}
+              onSheet={setSheet}
+            />
           ) : null}
           {tab === "partners" ? <PartnersTab partners={bundle.partners} homeId={home?.id ?? ""} agentName={bundle.agent?.full_name ?? "your agent"} onReload={reload} /> : null}
           {tab === "profile" ? (
             <ProfileTab
-              bundleName={bundle.profile.full_name}
-              email={bundle.profile.email}
-              home={home}
-              agentName={bundle.agent?.full_name ?? null}
-              agentCompany={bundle.agent?.company ?? null}
+              key={home?.id ?? "profile"}
+              bundle={bundle}
               onReload={reload}
               onInstall={() => setInstallOpen(true)}
               onSignOut={async () => {
@@ -126,12 +144,45 @@ export function HomeownerApp() {
       {sheet?.kind === "message" ? (
         <MessageSheet name={bundle.agent?.full_name ?? "your agent"} onClose={() => setSheet(null)} />
       ) : null}
-      {sheet?.kind === "agent" ? (
-        <Sheet title={bundle.agent?.full_name ?? "Your agent"} onClose={() => setSheet(null)}>
-          <p style={{ fontSize: 13, color: "#8C8478" }}>{bundle.agent?.company}</p>
-          <p style={{ fontSize: 13, marginTop: 8 }}>{bundle.agent?.email}</p>
-          <p style={{ fontSize: 13 }}>{bundle.agent?.phone}</p>
+      {sheet?.kind === "listings" ? (
+        <Sheet title="Current listings" onClose={() => setSheet(null)}>
+          {[
+            { address: "88 Canyon View Dr", meta: "4 bd · 3 ba · $625,000" },
+            { address: "2100 Highland Oaks", meta: "3 bd · 2 ba · $489,000" },
+            { address: "17 Willow Court", meta: "5 bd · 3.5 ba · $812,000" },
+          ].map((listing) => (
+            <div key={listing.address} style={{ padding: "10px 0", borderBottom: ".5px solid rgba(0,0,0,.06)" }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "#22303E" }}>{listing.address}</div>
+              <div style={{ fontSize: 12, color: "#8C8478" }}>{listing.meta}</div>
+            </div>
+          ))}
         </Sheet>
+      ) : null}
+      {sheet?.kind === "refi" ? (
+        <Sheet title="Request a rate quote" onClose={() => setSheet(null)}>
+          <p style={{ fontSize: 13, color: "#3D4B5C", marginBottom: 8 }}>
+            Rachel Barnes can send a refinance quote using your current value, balance, and rate.
+          </p>
+          <button
+            type="button"
+            className="login-btn"
+            onClick={async () => {
+              if (home) {
+                await requestPartnerQuote({
+                  homeId: home.id,
+                  partnerName: bundle.lender?.name ?? "Rachel Barnes",
+                  message: "Please send a refinance rate quote.",
+                });
+              }
+              setSheet(null);
+            }}
+          >
+            Send quote request
+          </button>
+        </Sheet>
+      ) : null}
+      {sheet?.kind === "strategize" ? (
+        <MessageSheet name={bundle.agent?.full_name ?? "James Monroe"} onClose={() => setSheet(null)} />
       ) : null}
       {sheet?.kind === "done" ? (
         <MarkDoneForm
@@ -209,8 +260,8 @@ function HomeTab({
               <button type="button" className="pill-btn" onClick={() => onSheet({ kind: "message" })}>
                 Message
               </button>
-              <button type="button" className="pill-btn" onClick={() => onSheet({ kind: "agent" })}>
-                Profile
+              <button type="button" className="pill-btn" onClick={() => onSheet({ kind: "listings" })}>
+                Listings
               </button>
             </div>
           </div>
@@ -292,12 +343,14 @@ function MaintTab({
   bundleSystems,
   tasks,
   appliances,
+  serviceLogs,
   onReload,
   onSheet,
 }: {
   bundleSystems: HomeSystem[];
   tasks: MaintenanceTask[];
   appliances: { id: string; name: string; category: string | null; brand: string | null }[];
+  serviceLogs: ServiceLog[];
   onReload: () => Promise<void>;
   onSheet: (sheet: { kind: string; payload?: unknown }) => void;
 }) {
@@ -325,7 +378,15 @@ function MaintTab({
   const history = tasks.filter((task) => task.status === "completed").sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? ""));
 
   if (detail) {
-    return <SystemDetail system={detail} tasks={tasks.filter((task) => task.system_id === detail.id)} onBack={() => setDetail(null)} onReload={onReload} />;
+    return (
+      <SystemDetail
+        system={detail}
+        tasks={tasks.filter((task) => task.system_id === detail.id)}
+        logs={serviceLogs.filter((log) => log.system_id === detail.id)}
+        onBack={() => setDetail(null)}
+        onReload={onReload}
+      />
+    );
   }
 
   return (
@@ -492,6 +553,21 @@ function MaintTab({
               </label>
             </div>
           ))}
+          <button
+            type="button"
+            className="login-btn"
+            onClick={async () => {
+              const homeId = bundleSystems[0]?.home_id;
+              if (!homeId) return;
+              for (const system of bundleSystems) {
+                await resetSystemSchedule(homeId, system.id, system.system_key);
+              }
+              await onReload();
+              setManage(false);
+            }}
+          >
+            Reset to defaults
+          </button>
         </Sheet>
       ) : null}
 
@@ -501,98 +577,24 @@ function MaintTab({
   );
 }
 
-function SystemDetail({
-  system,
-  tasks,
-  onBack,
-  onReload,
-}: {
-  system: HomeSystem;
-  tasks: MaintenanceTask[];
-  onBack: () => void;
-  onReload: () => Promise<void>;
-}) {
-  const [brand, setBrand] = useState(system.brand ?? "");
-  const [model, setModel] = useState(system.model ?? "");
-  const [year, setYear] = useState(system.install_year ? String(system.install_year) : "");
-  const [notes, setNotes] = useState(system.notes ?? "");
-  return (
-    <div className="app-det-view adv-active">
-      <div className="back-bar-app">
-        <button type="button" className="back-circle-app" onClick={onBack}>
-          ←
-        </button>
-        <button type="button" className="back-lbl-app" onClick={onBack}>
-          {system.category}
-        </button>
-      </div>
-      <div className="adet-hdr">
-        <div className="adet-title">{system.name}</div>
-      </div>
-      <div className="asl">Equipment ID</div>
-      <div className="afc">
-        <div className="afrow">
-          <span className="aflbl">Brand</span>
-          <input className="afinp" value={brand} onChange={(e) => setBrand(e.target.value)} />
-        </div>
-        <div className="afrow">
-          <span className="aflbl">Model #</span>
-          <input className="afinp" value={model} onChange={(e) => setModel(e.target.value)} />
-        </div>
-        <div className="afrow">
-          <span className="aflbl">Year</span>
-          <input className="afinp" value={year} onChange={(e) => setYear(e.target.value)} />
-        </div>
-        <div className="afrow">
-          <span className="aflbl">Notes</span>
-          <textarea className="afinp" style={{ textAlign: "left", height: 55 }} value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </div>
-      </div>
-      <div className="asl">Maintenance schedule</div>
-      <div className="amc">
-        {tasks.filter((task) => task.status !== "completed").map((task) => (
-          <div key={task.id} className="amrow">
-            <div>
-              <div className="amname">{task.title}</div>
-              <div className="amfreq">{task.frequency}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-      <button
-        type="button"
-        className="asave"
-        onClick={async () => {
-          await updateSystemDetails(system.id, {
-            brand: brand || null,
-            model: model || null,
-            install_year: year ? Number(year) : null,
-            notes: notes || null,
-          });
-          await onReload();
-          onBack();
-        }}
-      >
-        Save
-      </button>
-    </div>
-  );
-}
-
 function ValueTab({
   home,
   value,
   balance,
   rate,
+  agentName,
+  lenderName,
   onSave,
-  onTab,
+  onSheet,
 }: {
   home: Home | null;
   value: number;
   balance: number;
   rate: number;
+  agentName: string;
+  lenderName: string;
   onSave: () => Promise<void>;
-  onTab: (tab: Tab) => void;
+  onSheet: (sheet: { kind: string; payload?: unknown }) => void;
 }) {
   const [section, setSection] = useState<"ov" | "mo" | "boost">("ov");
   const [sale, setSale] = useState(value);
@@ -779,6 +781,9 @@ function ValueTab({
                 ? "Your current rate is below the market average. No refinance action needed right now."
                 : "Market rates moved. Ask your lender for a quote."}
             </p>
+            <button type="button" className="login-btn" onClick={() => onSheet({ kind: "refi" })}>
+              Request a rate quote from {lenderName.split(" ")[0]} ›
+            </button>
           </div>
         </div>
       ) : null}
@@ -833,8 +838,8 @@ function ValueTab({
             </div>
           ) : null}
           <div style={{ padding: "0 14px 16px" }}>
-            <button type="button" className="login-btn" onClick={() => onTab("profile")}>
-              Strategize with your agent
+            <button type="button" className="login-btn" onClick={() => onSheet({ kind: "strategize" })}>
+              Strategize with {agentName} ›
             </button>
           </div>
         </div>
@@ -957,129 +962,6 @@ function PartnersTab({
             }}
           />
         </Sheet>
-      ) : null}
-    </div>
-  );
-}
-
-function ProfileTab({
-  bundleName,
-  email,
-  home,
-  agentName,
-  agentCompany,
-  onReload,
-  onInstall,
-  onSignOut,
-  onSwitch,
-}: {
-  bundleName: string | null;
-  email: string | null;
-  home: Home | null;
-  agentName: string | null;
-  agentCompany: string | null;
-  onReload: () => Promise<void>;
-  onInstall: () => void;
-  onSignOut: () => Promise<void>;
-  onSwitch: (role: DemoRole) => void;
-}) {
-  const [pdf, setPdf] = useState<string | null>(null);
-  const [name, setName] = useState(home?.name ?? "");
-  const [address, setAddress] = useState(home?.address ?? "");
-  return (
-    <div className="tab active" id="tab-profile">
-      <div className="profile-header">
-        <div className="avatar terra" style={{ width: 46, height: 46, fontSize: 14 }}>
-          {initials(bundleName, "SC")}
-        </div>
-        <div>
-          <div className="pro-name">{bundleName}</div>
-          <div className="pro-email">{email}</div>
-          <div className="pro-badge">Covered by agent · Free</div>
-        </div>
-      </div>
-      <div className="sl">Home details</div>
-      <div className="card card-pad">
-        <label className="input-label">Nickname</label>
-        <input className="login-input" value={name} onChange={(e) => setName(e.target.value)} />
-        <label className="input-label" style={{ marginTop: 8 }}>
-          Address
-        </label>
-        <input className="login-input" value={address} onChange={(e) => setAddress(e.target.value)} />
-        <button
-          type="button"
-          className="login-btn"
-          onClick={async () => {
-            if (!home) return;
-            await updateHome(home.id, { name, address });
-            await onReload();
-          }}
-        >
-          Save home
-        </button>
-      </div>
-      <div className="sl">Real estate agent</div>
-      <div className="card card-pad">
-        <div className="agent-name">{agentName ?? "No agent connected"}</div>
-        <div className="agent-meta">{agentCompany}</div>
-      </div>
-      <div className="sl">Document vault</div>
-      <div className="card">
-        {["Home Inspection Report", "Closing Disclosure", "Homeowners Insurance"].map((doc) => (
-          <button key={doc} type="button" className="doc-row" onClick={() => setPdf(doc)} style={{ width: "100%", background: "transparent", border: "none", textAlign: "left" }}>
-            <span className="pdf-badge">PDF</span>
-            <div className="doc-info">
-              <div className="doc-name">{doc}</div>
-              <div className="doc-meta">Tap to view</div>
-            </div>
-          </button>
-        ))}
-      </div>
-      <div className="sl">Install & testing</div>
-      <div className="card card-pad">
-        <button type="button" className="login-btn" onClick={onInstall}>
-          Install on Phone / QR Code
-        </button>
-        <div className="portal-switch" style={{ marginTop: 10 }}>
-          <button type="button" className="sel" onClick={() => onSwitch("homeowner")}>
-            Homeowner
-          </button>
-          <button type="button" onClick={() => onSwitch("agent")}>
-            Agent
-          </button>
-          <button type="button" onClick={() => onSwitch("lender")}>
-            Lender
-          </button>
-        </div>
-      </div>
-      <div style={{ padding: "0 14px 24px" }}>
-        <button type="button" className="login-btn" onClick={onSignOut}>
-          Sign out
-        </button>
-      </div>
-      {pdf ? (
-        <div className="pdf-viewer" id="pdf-viewer" style={{ display: "flex" }}>
-          <div className="pdf-viewer-header">
-            <button type="button" onClick={() => setPdf(null)} style={{ width: 30, height: 30, borderRadius: "50%", background: "rgba(255,255,255,.15)", border: "none", color: "#fff" }}>
-              ←
-            </button>
-            <div className="pdf-viewer-title">{pdf}</div>
-          </div>
-          <div className="pdf-viewer-scroll">
-            <div className="pdf-page">
-              <div className="pdf-page-header">
-                <div>
-                  <div style={{ fontSize: 16, fontWeight: 700, color: "#22303E" }}>{pdf}</div>
-                  <div style={{ fontSize: 11, color: "#8C8478" }}>{home?.address}</div>
-                </div>
-                <div className="pdf-page-num">Page 1 of 1</div>
-              </div>
-              <p style={{ fontSize: 12, color: "#3D4B5C", lineHeight: 1.6 }}>
-                Sample document preview for {pdf}. Inspection notes, coverage details, and closing figures appear here in the full vault.
-              </p>
-            </div>
-          </div>
-        </div>
       ) : null}
     </div>
   );
