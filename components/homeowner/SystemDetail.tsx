@@ -198,7 +198,12 @@ export function SystemDetail({
               ) : null}
             </div>
             <span className={`slog-badge ${log.kind === "DIY" ? "slog-diy" : "slog-pro"}`}>{log.kind === "Pro service" ? "Pro" : log.kind}</span>
-            <button type="button" className="slog-edit-btn" onClick={() => setEditing(log.id)}>
+            <button
+              type="button"
+              className="slog-edit-btn"
+              onClick={() => setEditing(log.id)}
+              style={{ position: "static", fontSize: 16, color: "#8C8478", padding: "0 2px" }}
+            >
               ✎
             </button>
           </div>

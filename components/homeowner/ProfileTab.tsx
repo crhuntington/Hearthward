@@ -136,7 +136,10 @@ export function ProfileTab({
         <button type="button" className="login-btn" onClick={onInstall}>
           Install on Phone / QR Code
         </button>
-        <div className="portal-switch" style={{ marginTop: 10 }}>
+        <div className="sl" style={{ padding: "12px 0 6px" }}>
+          Switch portal
+        </div>
+        <div className="portal-switch" style={{ marginTop: 0 }}>
           <button type="button" className="sel" onClick={() => onSwitch("homeowner")}>
             Homeowner
           </button>
@@ -427,12 +430,19 @@ function MortgageCard({ home, onReload }: { home: Home | null; onReload: () => P
           <button type="button" onClick={() => { setForm(mortgageFromHome(home)); setOpen((value) => !value); }} style={{ display: "flex", alignItems: "center", gap: 7, background: "none", border: "none", flex: 1, textAlign: "left" }}>
             <div className="section-toggle-title">Mortgage Info</div>
           </button>
-          <button type="button" onClick={() => setTip((value) => !value)} style={{ width: 18, height: 18, borderRadius: "50%", background: "#EDE9E2", border: "none", fontSize: 10, fontWeight: 700 }}>
-            ?
-          </button>
-          <button type="button" onClick={() => { setForm(mortgageFromHome(home)); setOpen((value) => !value); }} style={{ background: "none", border: "none", display: "flex", gap: 6 }}>
-            <span className="section-edit-label">{open ? "Close" : "Edit"}</span>
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            <button
+              type="button"
+              aria-label="Where to find this info"
+              onClick={() => setTip((value) => !value)}
+              style={{ width: 22, height: 22, minWidth: 22, borderRadius: "50%", background: "#EDE9E2", border: "none", fontSize: 12, fontWeight: 700, color: "#3D4B5C", lineHeight: "22px", padding: 0 }}
+            >
+              ?
+            </button>
+            <button type="button" onClick={() => { setForm(mortgageFromHome(home)); setOpen((value) => !value); }} style={{ background: "none", border: "none", display: "flex", alignItems: "center", gap: 6 }}>
+              <span className="section-edit-label">{open ? "Close" : "Edit"}</span>
+            </button>
+          </div>
         </div>
         {tip ? (
           <div style={{ background: "#F7F4EF", borderTop: ".5px solid rgba(0,0,0,.07)", padding: "12px 14px" }}>
@@ -791,11 +801,14 @@ function DocumentVault({
 }) {
   const [open, setOpen] = useState(true);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const rows = documents.length
-    ? documents
-    : [
-        { id: "placeholder-warranty", name: "Warranty", notes: "Not uploaded yet" } as HomeDocument,
-      ];
+  const rows =
+    documents.length > 0
+      ? documents
+      : ([
+          { id: "empty-insp", home_id: home?.id ?? "", name: "Home Inspection Report", category: "Inspection", file_name: null, file_size: null, mime_type: null, uploaded_at: "", notes: "Not uploaded yet", created_at: "" },
+          { id: "empty-close", home_id: home?.id ?? "", name: "Closing Disclosure", category: "Closing", file_name: null, file_size: null, mime_type: null, uploaded_at: "", notes: "Not uploaded yet", created_at: "" },
+          { id: "empty-ins", home_id: home?.id ?? "", name: "Homeowners Insurance", category: "Insurance", file_name: null, file_size: null, mime_type: null, uploaded_at: "", notes: "Not uploaded yet", created_at: "" },
+        ] as HomeDocument[]);
   return (
     <>
       <div className="sl">Document vault</div>
@@ -831,6 +844,9 @@ function DocumentVault({
                 <div className="doc-name">Warranty</div>
                 <div className="doc-meta">Not uploaded yet</div>
               </div>
+              <button type="button" className="doc-btn" title="Upload" onClick={() => setUploadOpen(true)}>
+                ↑
+              </button>
             </div>
           ) : null}
           <div style={{ padding: "10px 14px" }}>

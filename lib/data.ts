@@ -1380,6 +1380,20 @@ export async function addProperty(input: {
         created_at: now,
       });
     });
+    const docs: HomeDocument[] = [
+      {
+        id: newDemoId(),
+        home_id: home.id,
+        name: "Home Inspection Report",
+        category: "Inspection",
+        file_name: "inspection.pdf",
+        file_size: "Pending",
+        mime_type: "application/pdf",
+        uploaded_at: now,
+        notes: "Add after move-in",
+        created_at: now,
+      },
+    ];
     mutateDemo((state) => ({
       ...state,
       homes: [...(state.homes ?? []), home],
@@ -1387,6 +1401,7 @@ export async function addProperty(input: {
       activeHomeId: home.id,
       systems: [...state.systems, ...systems],
       tasks: [...state.tasks, ...tasks],
+      documents: [...docs, ...(state.documents ?? [])],
     }));
     writeActiveHomeId(home.id);
     return home;
