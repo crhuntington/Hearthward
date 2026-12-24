@@ -1,8 +1,10 @@
-export type Role = "homeowner" | "agent" | "lender";
+export type Role = "homeowner" | "agent" | "lender" | "admin";
 export type TaskStatus = "upcoming" | "due" | "overdue" | "completed";
 export type InviteStatus = "pending" | "accepted";
 export type AppMode = "demo" | "supabase";
-export type DemoRole = "homeowner" | "agent" | "lender";
+export type DemoRole = "homeowner" | "agent" | "lender" | "admin";
+export type ClientHealth = "healthy" | "attention" | "atrisk";
+export type ConnectionStatus = "connected" | "pending" | "inactive";
 export type PropertyType = "Primary" | "Rental" | "Vacation";
 export type MemberRole = "Owner" | "Partner" | "Family" | "Tenant" | "Property Manager";
 export type MemberStatus = "pending" | "joined" | "cancelled";
@@ -28,6 +30,15 @@ export type Profile = {
   notify_maint?: boolean | null;
   notify_agent?: boolean | null;
   notify_equity?: boolean | null;
+  title?: string | null;
+  website?: string | null;
+  bio?: string | null;
+  brand_color?: string | null;
+  auto_accept?: boolean | null;
+  notify_inquiries?: boolean | null;
+  notify_rate_drop?: boolean | null;
+  notify_digest?: boolean | null;
+  notification_email?: string | null;
 };
 
 export type Home = {
@@ -243,6 +254,12 @@ export type MessageThread = {
   type: string;
   unread: boolean;
   messages: { from: "them" | "me"; body: string; at: string }[];
+  clientId?: string | null;
+  replied?: boolean;
+  category?: "maintenance" | "value" | "general" | string;
+  engagement?: string | null;
+  lenderAlert?: string | null;
+  context?: Record<string, string> | null;
 };
 
 export type Broadcast = {
@@ -250,8 +267,15 @@ export type Broadcast = {
   title: string;
   body: string;
   audience: string;
-  status: "scheduled" | "sent";
+  status: "scheduled" | "sent" | "draft";
   created_at: string;
+  recipients?: number;
+  openRate?: number | null;
+  channels?: string[];
+  subject?: string;
+  scheduledFor?: string | null;
+  recurring?: string | null;
+  messageType?: string | null;
 };
 
 export type Inquiry = {
@@ -262,6 +286,12 @@ export type Inquiry = {
   detail: string;
   status: "new" | "contacted" | "application" | "closed";
   created_at: string;
+  archived?: boolean;
+  unread?: boolean;
+  clientId?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  messages?: { from: "them" | "me"; body: string; at: string }[];
 };
 
 export type HomeownerBundle = {
@@ -292,6 +322,18 @@ export type HomeownerBundle = {
 export type AgentClient = {
   home: Home;
   owner: Profile | null;
+  health?: ClientHealth;
+  tags?: string[];
+  lastActive?: string;
+  lastActiveDays?: number;
+  connection?: ConnectionStatus;
+  assignedContractors?: string[];
+  maintenanceDone?: number;
+  maintenanceTotal?: number;
+  sessions?: number;
+  equityViews?: number;
+  loanType?: string;
+  loanTerm?: string;
 };
 
 export type AgentBundle = {

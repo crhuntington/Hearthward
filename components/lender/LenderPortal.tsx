@@ -1,59 +1,141 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  loadLenderBundle,
-  sendBroadcast,
-  sendThreadReply,
-  signOutEverywhere,
-  switchPortal,
-  updateInquiryStatus,
-  updateProfile,
-} from "@/lib/data";
+import { ConfirmModal, PortalSwitch, Toast, tagClass } from "@/components/portal/shared";
+import { loadLenderBundle, signOutEverywhere, updateProfile } from "@/lib/data";
 import { initials, money } from "@/lib/money";
-import type { DemoRole, LenderBundle } from "@/lib/types";
+import {
+  downloadFile,
+  equityOf,
+  equityPct,
+  loadLenderExtras,
+  mutateLenderExtras,
+  toCsv,
+  type LenderPortalExtras,
+} from "@/lib/portal-store";
+import type { Broadcast, LenderBundle, MessageThread } from "@/lib/types";
 
 type Tab = "dashboard" | "clients" | "inquiries" | "messages" | "broadcast" | "profile" | "subscription";
+type SortKey = "name" | "rate" | "equity" | "balance";
 
 export function LenderPortal() {
   const router = useRouter();
   const [bundle, setBundle] = useState<LenderBundle | null>(null);
+  const [extras, setExtras] = useState<LenderPortalExtras | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
-  const [threadId, setThreadId] = useState<string | null>(null);
-  const [reply, setReply] = useState("");
-  const [broadcastBody, setBroadcastBody] = useState("Market rates moved this week. Reply if you want a refinance review.");
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [rateOp, setRateOp] = useState("greater than");
+  const [rateVal, setRateVal] = useState("");
+  const [equityMin, setEquityMin] = useState("");
+  const [termFilter, setTermFilter] = useState("");
+  const [tagFilter, setTagFilter] = useState("");
+  const [chips, setChips] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [sortKey, setSortKey] = useState<SortKey>("name");
+  const [clientId, setClientId] = useState<string | null>(null);
+  const [inquiryId, setInquiryId] = useState<string | null>(null);
+  const [inqFilter, setInqFilter] = useState<"all" | "new" | "replied" | "archived">("all");
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [msgSearch, setMsgSearch] = useState("");
+  const [reply, setReply] = useState("");
+  const [inqReply, setInqReply] = useState("");
+  const [composerPrefill, setComposerPrefill] = useState<{ audience: string; subject: string; body: string } | null>(null);
+  const [billingOpen, setBillingOpen] = useState(false);
+  const [upgradePlan, setUpgradePlan] = useState<LenderPortalExtras["plan"] | null>(null);
+  const [removeId, setRemoveId] = useState<string | null>(null);
+  const [crmOpen, setCrmOpen] = useState(false);
+  const [emailFollow, setEmailFollow] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState<"inapp" | "email" | null>(null);
+  const [bulkTag, setBulkTag] = useState(false);
 
   async function reload() {
     try {
       const next = await loadLenderBundle();
       setBundle(next);
-      setThreadId((current) => current ?? next.messages[0]?.id ?? null);
+      const portal = loadLenderExtras();
+      setExtras(portal);
+      setThreadId((current) => current ?? portal.messages[0]?.id ?? null);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load the lender portal.");
     }
   }
 
+  useEffect(() => { void reload(); }, []);
   useEffect(() => {
-    void reload();
-  }, []);
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const clients = useMemo(() => extras?.clients ?? [], [extras]);
+  const inquiries = extras?.inquiries ?? [];
+  const messages = extras?.messages ?? [];
+  const broadcasts = extras?.broadcasts ?? [];
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return clients.filter((client) => {
+      const hay = `${client.owner?.full_name ?? ""} ${client.home.address ?? ""} ${client.owner?.email ?? ""}`.toLowerCase();
+      if (q && !hay.includes(q)) return false;
+      if (chips.includes("rate") && rateVal) {
+        const rate = client.home.interest_rate ?? 0;
+        const target = Number(rateVal);
+        if (rateOp === "greater than" && !(rate > target)) return false;
+        if (rateOp === "less than" && !(rate < target)) return false;
+      }
+      if (chips.includes("equity") && equityMin && equityPct(client) < Number(equityMin)) return false;
+      if (chips.includes("term") && termFilter && !(client.loanTerm ?? "").includes(termFilter.replace("yr", ""))) return false;
+      if (chips.includes("tag") && tagFilter && !(client.tags ?? []).includes(tagFilter)) return false;
+      return true;
+    }).sort((a, b) => {
+      if (sortKey === "rate") return (a.home.interest_rate ?? 0) - (b.home.interest_rate ?? 0);
+      if (sortKey === "equity") return equityOf(a) - equityOf(b);
+      if (sortKey === "balance") return (a.home.mortgage_balance ?? 0) - (b.home.mortgage_balance ?? 0);
+      return (a.owner?.full_name ?? "").localeCompare(b.owner?.full_name ?? "");
+    });
+  }, [clients, search, chips, rateOp, rateVal, equityMin, termFilter, tagFilter, sortKey]);
 
   if (error) return <p style={{ padding: 20 }}>{error}</p>;
-  if (!bundle) return <p style={{ padding: 20, color: "#8C8478" }}>Loading lender portal…</p>;
+  if (!bundle || !extras) return <p style={{ padding: 20, color: "#8C8478" }}>Loading lender portal…</p>;
 
-  const thread = bundle.messages.find((item) => item.id === threadId) ?? bundle.messages[0];
-  const titles: Record<Tab, string> = {
-    dashboard: "Dashboard",
-    clients: "Clients",
-    inquiries: "Inquiries",
-    messages: "Messages",
-    broadcast: "Broadcast",
-    profile: "Profile",
-    subscription: "Subscription",
-  };
-  const equity = bundle.clients.reduce((sum, client) => sum + Math.max(0, (client.home.estimated_value ?? 0) - (client.home.mortgage_balance ?? 0)), 0);
+  const titles: Record<Tab, string> = { dashboard: "Dashboard", clients: "Clients", inquiries: "Inquiries", messages: "Messages", broadcast: "Broadcast", profile: "Profile", subscription: "Subscription" };
+  const avgRate = clients.length ? clients.reduce((sum, item) => sum + (item.home.interest_rate ?? 0), 0) / clients.length : 0;
+  const refi = clients.filter((item) => (item.home.interest_rate ?? 0) > 6.5 || equityPct(item) >= 40);
+  const highRate = clients.filter((item) => (item.home.interest_rate ?? 0) > 6.5);
+  const equity = clients.reduce((sum, item) => sum + equityOf(item), 0);
+  const unreadInq = inquiries.filter((item) => item.unread && !item.archived).length;
+  const client = clients.find((item) => item.owner?.id === clientId) ?? null;
+  const inquiry = inquiries.find((item) => item.id === inquiryId) ?? null;
+  const thread = messages.find((item) => item.id === threadId) ?? messages[0];
+  const visibleInq = inquiries.filter((item) => {
+    if (inqFilter === "archived") return item.archived;
+    if (item.archived) return false;
+    if (inqFilter === "new") return item.status === "new";
+    if (inqFilter === "replied") return item.status !== "new";
+    return true;
+  });
+
+  function persist(mutator: (state: LenderPortalExtras) => LenderPortalExtras) {
+    setExtras(mutateLenderExtras(mutator));
+  }
+
+  function exportCsv(rows = filtered) {
+    downloadFile("toft-lender-clients.csv", toCsv(rows.map((item) => ({
+      name: item.owner?.full_name,
+      email: item.owner?.email,
+      address: item.home.address,
+      rate: item.home.interest_rate,
+      equity: equityOf(item),
+      balance: item.home.mortgage_balance,
+      status: item.connection,
+    }))), "text/csv");
+    setToast("CSV downloaded");
+  }
 
   return (
     <div className="lender-portal">
@@ -71,7 +153,7 @@ export function LenderPortal() {
           {(Object.keys(titles) as Tab[]).map((id) => (
             <button key={id} type="button" className={`lender-nav-item ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
               {titles[id]}
-              {id === "inquiries" ? <span className="lender-nav-badge">{bundle.inquiries.filter((item) => item.status === "new").length}</span> : null}
+              {id === "inquiries" ? <span className="lender-nav-badge">{unreadInq}</span> : null}
             </button>
           ))}
         </nav>
@@ -83,57 +165,136 @@ export function LenderPortal() {
               <div style={{ fontSize: 10, color: "rgba(255,255,255,.4)" }}>{bundle.profile.company}</div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={async () => {
-              await signOutEverywhere();
-              router.push("/login");
-            }}
-            style={{ marginTop: 12, width: "100%", background: "rgba(255,255,255,.07)", border: ".5px solid rgba(255,255,255,.1)", borderRadius: 7, padding: 7, fontSize: 12, color: "rgba(255,255,255,.5)" }}
-          >
-            Sign out
-          </button>
+          <button type="button" onClick={async () => { await signOutEverywhere(); router.push("/login"); }} style={{ marginTop: 12, width: "100%", background: "rgba(255,255,255,.07)", border: ".5px solid rgba(255,255,255,.1)", borderRadius: 7, padding: 7, fontSize: 12, color: "rgba(255,255,255,.5)" }}>Sign out</button>
         </div>
       </aside>
       <div className="lender-main">
         <div className="lender-topbar">
           <div className="lender-topbar-title">{titles[tab]}</div>
-          <button type="button" className="lender-topbar-btn" onClick={() => setTab("broadcast")}>
-            + New Broadcast
-          </button>
+          <button type="button" className="lender-topbar-btn" onClick={() => { setComposerPrefill(null); setTab("broadcast"); }}>+ New Broadcast</button>
         </div>
         <div className="lender-content">
           {tab === "dashboard" ? (
             <div className="lender-tab-view active">
               <div className="lender-stat-grid">
-                <div className="lender-stat-card">
-                  <div className="lender-stat-label">Total clients</div>
-                  <div className="lender-stat-val">{bundle.clients.length}</div>
+                <div className="lender-stat-card"><div className="lender-stat-label">Total clients</div><div className="lender-stat-val">{clients.length}</div></div>
+                <div className="lender-stat-card"><div className="lender-stat-label">Portfolio equity</div><div className="lender-stat-val" style={{ fontSize: 22 }}>{money(equity)}</div></div>
+                <div className="lender-stat-card"><div className="lender-stat-label">Avg interest rate vs market</div><div className="lender-stat-val">{avgRate.toFixed(2)}%</div><div className="lender-stat-sub warn">Market rate: {extras.marketRate}%</div></div>
+                <div className="lender-stat-card"><div className="lender-stat-label">Refi opportunities</div><div className="lender-stat-val" style={{ color: "#185FA5" }}>{refi.length}</div></div>
+              </div>
+              <div className="lender-two-col">
+                <div className="lender-card">
+                  <div className="lender-card-header"><span className="lender-card-title">Recent inquiries</span><button type="button" className="lender-card-action" onClick={() => setTab("inquiries")}>View all</button></div>
+                  {inquiries.filter((item) => !item.archived).slice(0, 4).map((item) => (
+                    <button key={item.id} type="button" className={`inq-item ${item.unread ? "unread" : ""}`} onClick={() => { setTab("inquiries"); setInquiryId(item.id); }} style={{ width: "100%", border: "none", background: "transparent", textAlign: "left" }}>
+                      <div className="client-av">{item.initials}</div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: "flex", gap: 6, alignItems: "center" }}><strong>{item.name}</strong><span className="inq-badge inq-refi">{item.type}</span></div>
+                        <div style={{ fontSize: 12, color: "#8C8478" }}>{item.detail}</div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
-                <div className="lender-stat-card">
-                  <div className="lender-stat-label">Portfolio equity</div>
-                  <div className="lender-stat-val" style={{ fontSize: 22 }}>
-                    {money(equity)}
+                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                  <div className="lender-card">
+                    <div className="lender-card-header"><span className="lender-card-title">Portfolio health</span></div>
+                    <div style={{ padding: 16 }}>
+                      <div>Healthy {clients.filter((item) => item.health === "healthy").length}</div>
+                      <div>Needs attention {clients.filter((item) => item.health === "attention").length}</div>
+                      <div>At-risk {clients.filter((item) => item.health === "atrisk").length}</div>
+                    </div>
+                    <div style={{ padding: "10px 20px", background: "#EFF6FF" }}>
+                      <button type="button" className="lender-card-action" onClick={() => { setChips(["equity"]); setEquityMin("40"); setTab("clients"); }}>View these clients ›</button>
+                    </div>
+                  </div>
+                  <div className="lender-card">
+                    <div className="lender-card-header"><span className="lender-card-title">Rate opportunity alert</span></div>
+                    <div style={{ padding: 16 }}>
+                      <div style={{ fontSize: 13, lineHeight: 1.6, marginBottom: 10 }}>Market rate is <strong>{extras.marketRate}%</strong>. You have <strong>{highRate.length} clients</strong> with rates above 6.5%.</div>
+                      <button type="button" className="lender-topbar-btn" onClick={() => { setComposerPrefill({ audience: "Rate > 6.5%", subject: "Refinance opportunity", body: "Rates have moved. You may qualify for a lower payment — reply for a quote." }); setTab("broadcast"); }}>Send refinance alert</button>
+                    </div>
                   </div>
                 </div>
-                <div className="lender-stat-card">
-                  <div className="lender-stat-label">Open inquiries</div>
-                  <div className="lender-stat-val">{bundle.inquiries.length}</div>
+              </div>
+            </div>
+          ) : null}
+
+          {tab === "clients" ? (
+            <div className="lender-tab-view active">
+              <div className="lender-filter-row">
+                <div className="lender-search-wrap"><input className="lender-search-input" placeholder="Search by name, address..." value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+                <button type="button" className={`lender-filter-btn ${filterOpen ? "active" : ""}`} onClick={() => setFilterOpen((open) => !open)}>Build filter</button>
+                <button type="button" className="lender-filter-btn" onClick={() => exportCsv()}>Export CSV</button>
+              </div>
+              {filterOpen ? (
+                <div className="filter-panel">
+                  <div className="filter-row"><span className="filter-label">Interest rate</span><select className="filter-select" value={rateOp} onChange={(e) => setRateOp(e.target.value)}><option>greater than</option><option>less than</option></select><input className="filter-input" value={rateVal} onChange={(e) => setRateVal(e.target.value)} placeholder="6.5" /></div>
+                  <div className="filter-row"><span className="filter-label">Equity %</span><input className="filter-input" value={equityMin} onChange={(e) => setEquityMin(e.target.value)} placeholder="40" /></div>
+                  <div className="filter-row"><span className="filter-label">Loan term</span><select className="filter-select" value={termFilter} onChange={(e) => setTermFilter(e.target.value)}><option value="">Any</option><option>15yr</option><option>20yr</option><option>30yr</option></select></div>
+                  <div className="filter-row"><span className="filter-label">Tag</span><input className="filter-input" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} placeholder="High rate" /></div>
+                  <button type="button" className="lender-topbar-btn" onClick={() => { setChips([rateVal ? "rate" : "", equityMin ? "equity" : "", termFilter ? "term" : "", tagFilter ? "tag" : ""].filter(Boolean)); setFilterOpen(false); }}>Apply filter</button>
                 </div>
-                <div className="lender-stat-card">
-                  <div className="lender-stat-label">Unread messages</div>
-                  <div className="lender-stat-val">{bundle.messages.filter((item) => item.unread).length}</div>
+              ) : null}
+              <div>{chips.map((chip) => <span key={chip} className="filter-chip">{chip}{chip === "rate" ? ` ${rateOp} ${rateVal}` : ""} <button type="button" className="filter-chip-remove" onClick={() => setChips((current) => current.filter((item) => item !== chip))}>×</button></span>)}</div>
+              {selected.length ? (
+                <div className="lender-bulk-bar">
+                  <span className="lender-bulk-bar-count">{selected.length} selected</span>
+                  <button type="button" className="lender-bulk-btn" onClick={() => setBulkMsg("inapp")}>In-app message</button>
+                  <button type="button" className="lender-bulk-btn" onClick={() => setBulkMsg("email")}>Email template</button>
+                  <button type="button" className="lender-bulk-btn" onClick={() => setBulkTag(true)}>Assign tag</button>
+                  <button type="button" className="lender-bulk-btn" onClick={() => exportCsv(clients.filter((item) => selected.includes(item.owner?.id ?? "")))}>Export CSV</button>
+                  <button type="button" className="lender-bulk-btn" style={{ marginLeft: "auto" }} onClick={() => setSelected([])}>Clear</button>
                 </div>
+              ) : null}
+              <div className="lender-card" style={{ overflowX: "auto" }}>
+                <table className="client-table" style={{ minWidth: 760 }}>
+                  <thead>
+                    <tr>
+                      <th><input type="checkbox" checked={filtered.length > 0 && selected.length === filtered.length} onChange={(e) => setSelected(e.target.checked ? filtered.map((item) => item.owner?.id ?? "") : [])} /></th>
+                      <th onClick={() => setSortKey("name")} style={{ cursor: "pointer" }}>Client</th>
+                      <th onClick={() => setSortKey("rate")} style={{ cursor: "pointer" }}>Rate</th>
+                      <th onClick={() => setSortKey("equity")} style={{ cursor: "pointer" }}>Equity %</th>
+                      <th onClick={() => setSortKey("balance")} style={{ cursor: "pointer" }}>Loan Balance</th>
+                      <th>Status</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((item) => {
+                      const id = item.owner?.id ?? item.home.id;
+                      return (
+                        <tr key={id} onClick={() => setClientId(id)}>
+                          <td onClick={(event) => event.stopPropagation()}><input type="checkbox" checked={selected.includes(id)} onChange={(e) => setSelected((current) => e.target.checked ? [...current, id] : current.filter((value) => value !== id))} /></td>
+                          <td><div className="client-name">{item.owner?.full_name}</div><div className="client-addr">{item.home.address}</div></td>
+                          <td>{item.home.interest_rate}%</td>
+                          <td>{equityPct(item)}%</td>
+                          <td>{money(item.home.mortgage_balance)}</td>
+                          <td><span className="broadcast-status bs-sent">{item.connection}</span></td>
+                          <td><button type="button" className="lender-card-action" onClick={(event) => { event.stopPropagation(); setClientId(id); }}>View</button></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
+          {tab === "inquiries" ? (
+            <div className="lender-tab-view active">
+              <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+                {(["all", "new", "replied", "archived"] as const).map((id) => (
+                  <button key={id} type="button" className={`lender-filter-btn ${inqFilter === id ? "active" : ""}`} onClick={() => setInqFilter(id)}>{id[0].toUpperCase() + id.slice(1)}{id === "new" ? ` (${unreadInq})` : ""}</button>
+                ))}
+                <span className="lender-nav-badge">{unreadInq} unread</span>
               </div>
               <div className="lender-card">
-                <div className="lender-card-header">
-                  <span className="lender-card-title">Recent inquiries</span>
-                </div>
-                {bundle.inquiries.map((item) => (
-                  <button key={item.id} type="button" className="inq-item" onClick={() => setTab("inquiries")} style={{ width: "100%", background: "transparent", border: "none", textAlign: "left" }}>
-                    <div>
-                      <div style={{ fontWeight: 600 }}>{item.name}</div>
-                      <div style={{ fontSize: 12, color: "#8C8478" }}>{item.detail}</div>
+                {visibleInq.map((item) => (
+                  <button key={item.id} type="button" className={`inq-item ${item.unread ? "unread" : ""}`} onClick={() => { setInquiryId(item.id); persist((state) => ({ ...state, inquiries: state.inquiries.map((inq) => inq.id === item.id ? { ...inq, unread: false } : inq) })); }} style={{ width: "100%", border: "none", background: "transparent", textAlign: "left" }}>
+                    <div className="client-av">{item.initials}</div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><strong>{item.name}</strong><span className="inq-badge inq-refi">{item.type}</span><span className="inq-status-new">{item.status}</span></div>
+                      <div style={{ fontSize: 12, color: "#3D4B5C" }}>{item.detail}</div>
                     </div>
                   </button>
                 ))}
@@ -141,154 +302,283 @@ export function LenderPortal() {
             </div>
           ) : null}
 
-          {tab === "clients" ? (
-            <div className="lender-tab-view active">
-              {bundle.clients.map((client) => (
-                <div key={client.home.id} className="lender-card" style={{ padding: 16, marginBottom: 10 }}>
-                  <div style={{ fontWeight: 600 }}>{client.owner?.full_name}</div>
-                  <div style={{ fontSize: 12, color: "#8C8478" }}>{client.home.address}</div>
-                  <div style={{ fontSize: 12, marginTop: 6 }}>
-                    Value {money(client.home.estimated_value)} · Rate {client.home.interest_rate ?? "—"}%
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          {tab === "inquiries" ? (
-            <div className="lender-tab-view active">
-              {bundle.inquiries.map((item) => (
-                <div key={item.id} className="lender-card" style={{ padding: 16, marginBottom: 10 }}>
-                  <div style={{ fontWeight: 600 }}>
-                    {item.name} · {item.type}
-                  </div>
-                  <div style={{ fontSize: 12, color: "#8C8478" }}>{item.detail}</div>
-                  <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-                    {(["new", "contacted", "application", "closed"] as const).map((status) => (
-                      <button
-                        key={status}
-                        type="button"
-                        className={`pill-btn ${item.status === status ? "pill-btn-primary" : ""}`}
-                        onClick={async () => {
-                          await updateInquiryStatus(item.id, status);
-                          await reload();
-                        }}
-                      >
-                        {status}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
           {tab === "messages" ? (
             <div className="lender-tab-view active">
-              <div className="lender-card" style={{ display: "grid", gridTemplateColumns: "minmax(180px, 260px) 1fr", minHeight: 380 }}>
+              <div className="lender-card lender-msg-grid" style={{ display: "grid", gridTemplateColumns: "minmax(200px, 280px) 1fr", minHeight: 480 }}>
                 <div>
-                  {bundle.messages.map((item) => (
-                    <button key={item.id} type="button" className="msg-item" onClick={() => setThreadId(item.id)} style={{ width: "100%", border: "none", background: "transparent", textAlign: "left" }}>
-                      <div className="msg-subject">{item.name}</div>
-                      <div className="msg-preview">{item.preview}</div>
+                  <div style={{ padding: 12 }}><input className="lender-search-input" style={{ paddingLeft: 12 }} placeholder="Search conversations..." value={msgSearch} onChange={(e) => setMsgSearch(e.target.value)} /></div>
+                  {messages.filter((item) => item.name.toLowerCase().includes(msgSearch.toLowerCase())).map((item) => (
+                    <button key={item.id} type="button" className="inq-item" onClick={() => setThreadId(item.id)} style={{ width: "100%", border: "none", background: thread?.id === item.id ? "#F0F6FF" : "transparent", textAlign: "left" }}>
+                      <div><div style={{ fontWeight: 600 }}>{item.name}</div><div className="msg-preview">{item.preview}</div><div style={{ fontSize: 10, color: "#8C8478" }}>{item.messages.at(-1)?.at}</div></div>
                     </button>
                   ))}
                 </div>
-                <div style={{ padding: 16 }}>
-                  {(thread?.messages ?? []).map((message, index) => (
-                    <p key={index} style={{ fontSize: 13, marginBottom: 8 }}>
-                      {message.body}
-                    </p>
-                  ))}
-                  <form
-                    onSubmit={async (event) => {
-                      event.preventDefault();
-                      if (!thread || !reply.trim()) return;
-                      await sendThreadReply(thread.id, reply.trim());
-                      setReply("");
-                      await reload();
-                    }}
-                  >
-                    <input className="login-input" value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply" />
-                    <button type="submit" className="login-btn">
-                      Send
-                    </button>
-                  </form>
-                </div>
+                <MessagePane thread={thread} reply={reply} setReply={setReply} onSend={() => {
+                  if (!thread || !reply.trim()) return;
+                  persist((state) => ({ ...state, messages: state.messages.map((item) => item.id === thread.id ? { ...item, unread: false, preview: reply.trim(), messages: [...item.messages, { from: "me", body: reply.trim(), at: "Just now" }] } : item) }));
+                  setReply("");
+                }} />
               </div>
             </div>
           ) : null}
 
           {tab === "broadcast" ? (
-            <div className="lender-tab-view active">
-              <div className="lender-card" style={{ padding: 16 }}>
-                <textarea className="caf-textarea" value={broadcastBody} onChange={(e) => setBroadcastBody(e.target.value)} />
-                <p style={{ fontSize: 11, color: "#8C8478", marginTop: 8 }}>
-                  {bundle.profile.full_name} · {bundle.profile.company} · Equal Housing Lender.
-                </p>
-                <div className="agent-post">
-                  <div className="post-text">{broadcastBody}</div>
-                </div>
-                <button
-                  type="button"
-                  className="login-btn"
-                  onClick={async () => {
-                    await sendBroadcast({ title: "Rate update", body: broadcastBody, audience: "All clients" });
-                    await reload();
-                  }}
-                >
-                  Send broadcast
-                </button>
-              </div>
-            </div>
+            <LenderBroadcast
+              prefill={composerPrefill}
+              broadcasts={broadcasts}
+              onSave={(item) => { persist((state) => ({ ...state, broadcasts: [item, ...state.broadcasts] })); setToast(item.status === "draft" ? "Draft saved" : item.status === "scheduled" ? "Broadcast scheduled" : "Broadcast sent"); setComposerPrefill(null); }}
+            />
           ) : null}
 
           {tab === "profile" ? (
-            <div className="lender-tab-view active">
-              <div className="lender-card" style={{ padding: 16 }}>
-                <input className="login-input" defaultValue={bundle.profile.full_name ?? ""} id="lender-name" />
-                <input className="login-input" style={{ marginTop: 8 }} defaultValue={bundle.profile.company ?? ""} id="lender-co" />
-                <button
-                  type="button"
-                  className="login-btn"
-                  onClick={async () => {
-                    const name = (document.getElementById("lender-name") as HTMLInputElement).value;
-                    const company = (document.getElementById("lender-co") as HTMLInputElement).value;
-                    await updateProfile({ full_name: name, company });
-                    await reload();
-                  }}
-                >
-                  Save profile
-                </button>
-                <div className="portal-switch" style={{ marginTop: 12 }}>
-                  {(["homeowner", "agent", "lender"] as DemoRole[]).map((role) => (
-                    <button
-                      key={role}
-                      type="button"
-                      className={role === "lender" ? "sel" : ""}
-                      onClick={() => {
-                        switchPortal(role);
-                        router.push(role === "agent" ? "/agent" : role === "lender" ? "/lender" : "/dashboard");
-                      }}
-                    >
-                      {role}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <LenderProfile
+              profile={bundle.profile}
+              extras={extras}
+              onSave={async (patch) => { await updateProfile(patch); await reload(); setToast("Profile saved"); }}
+              onPending={(id, approve) => persist((state) => ({ ...state, pending: state.pending.filter((item) => item.id !== id), clients: approve ? state.clients : state.clients }))}
+            />
           ) : null}
 
           {tab === "subscription" ? (
             <div className="lender-tab-view active">
-              <div className="lender-card" style={{ padding: 20 }}>
-                <div className="lender-card-title">Lender Pro</div>
-                <p style={{ fontSize: 13, color: "#8C8478", marginTop: 8 }}>Display only. Billing is deferred.</p>
+              <div className="lender-card">
+                <div className="lender-card-header"><span className="lender-card-title">Current plan</span><button type="button" className="lender-card-action" onClick={() => setBillingOpen(true)}>Manage billing</button></div>
+                <div style={{ padding: 20 }}>
+                  <div style={{ fontSize: 22, fontWeight: 700 }}>{extras.plan}</div>
+                  <div style={{ background: "#F4F2EE", borderRadius: 10, padding: 14, marginTop: 12 }}>
+                    <div>{clients.length} / {extras.plan === "Team" ? 500 : extras.plan === "Growth" ? 200 : 100} clients</div>
+                    <div style={{ background: "#EDE9E2", height: 8, borderRadius: 20, marginTop: 6 }}><div style={{ background: "#185FA5", height: "100%", width: `${Math.min(100, clients.length)}%` }} /></div>
+                  </div>
+                </div>
+              </div>
+              <div className="plan-grid">
+                {(["Starter", "Growth", "Team"] as const).map((plan) => (
+                  <button key={plan} type="button" onClick={() => setUpgradePlan(plan)} style={{ background: extras.plan === plan ? "#22303E" : "#fff", color: extras.plan === plan ? "#fff" : "#22303E", borderRadius: 12, padding: 20, textAlign: "left" }}>
+                    <div style={{ fontWeight: 700 }}>{plan}</div>
+                    <div>{plan === "Starter" ? "$30/mo" : plan === "Growth" ? "$40/mo" : "$50/mo"}</div>
+                    <div style={{ fontSize: 12, marginTop: 8 }}>{extras.plan === plan ? "Current" : "Upgrade"}</div>
+                  </button>
+                ))}
               </div>
             </div>
           ) : null}
         </div>
       </div>
+
+      {client ? (
+        <div id="lender-client-overlay" className="lender-detail-overlay open" onClick={() => setClientId(null)}>
+          <div className="lender-detail-panel" onClick={(event) => event.stopPropagation()}>
+            <div className="ldp-header"><div><div style={{ color: "#fff", fontSize: 18, fontWeight: 700 }}>{client.owner?.full_name}</div><div style={{ color: "rgba(255,255,255,.6)", fontSize: 12 }}>{client.home.address}</div></div><button type="button" className="ldp-close" onClick={() => setClientId(null)}>✕</button></div>
+            <div className="ldp-section">
+              <div className="ldp-section-title">Loan breakdown</div>
+              <div className="ldp-row"><span className="ldp-label">Rate</span><span className="ldp-val">{client.home.interest_rate}%</span></div>
+              <div className="ldp-row"><span className="ldp-label">Balance</span><span className="ldp-val">{money(client.home.mortgage_balance)}</span></div>
+              <div className="ldp-row"><span className="ldp-label">Value</span><span className="ldp-val">{money(client.home.estimated_value)}</span></div>
+              <div className="ldp-row"><span className="ldp-label">Equity</span><span className="ldp-val">{money(equityOf(client))} ({equityPct(client)}%)</span></div>
+              <div className="ldp-row"><span className="ldp-label">Est. refi savings</span><span className="ldp-val">{money(Math.max(0, ((client.home.interest_rate ?? 0) - extras.marketRate) * (client.home.mortgage_balance ?? 0) / 100 / 12))}/mo</span></div>
+            </div>
+            <div className="ldp-section"><div className="ldp-section-title">Tags</div>{(client.tags ?? []).map((tag) => <span key={tag} className={tagClass(tag)}>{tag}</span>)}</div>
+            <div className="ldp-section"><div className="ldp-section-title">Activity</div><div className="ldp-row"><span className="ldp-label">Last active</span><span className="ldp-val">{client.lastActive}</span></div></div>
+            <div style={{ padding: 16, display: "flex", gap: 8 }}>
+              <button type="button" className="lender-topbar-btn" onClick={() => { setTab("messages"); setClientId(null); }}>Message</button>
+              <button type="button" className="login-demo-btn" onClick={() => setRemoveId(client.owner?.id ?? null)}>Remove from portfolio</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {inquiry ? (
+        <div id="lender-inquiry-overlay" className="lender-detail-overlay open" onClick={() => setInquiryId(null)}>
+          <div className="lender-detail-panel" onClick={(event) => event.stopPropagation()}>
+            <div className="ldp-header"><div><div style={{ color: "#fff", fontSize: 18, fontWeight: 700 }}>{inquiry.name}</div><div style={{ color: "rgba(255,255,255,.6)", fontSize: 12 }}>{inquiry.type}</div></div><button type="button" className="ldp-close" onClick={() => setInquiryId(null)}>✕</button></div>
+            <div className="ldp-section">
+              <div className="ldp-section-title">Auto-filled homeowner loan / equity</div>
+              <div className="ldp-row"><span className="ldp-label">Detail</span><span className="ldp-val" style={{ fontSize: 12 }}>{inquiry.detail}</span></div>
+            </div>
+            <div className="ldp-section">
+              <div className="ldp-section-title">Contact</div>
+              <div className="ldp-row"><span className="ldp-label">Phone</span><span className="ldp-val">{inquiry.phone}</span></div>
+              <div className="ldp-row"><span className="ldp-label">Email</span><span className="ldp-val">{inquiry.email}</span></div>
+            </div>
+            <div style={{ display: "flex", gap: 6, padding: "0 24px 12px", flexWrap: "wrap" }}>
+              {(["new", "contacted", "application", "closed"] as const).map((status) => (
+                <button key={status} type="button" className={`pill-btn ${inquiry.status === status ? "pill-btn-primary" : ""}`} onClick={() => persist((state) => ({ ...state, inquiries: state.inquiries.map((item) => item.id === inquiry.id ? { ...item, status } : item) }))}>{status}</button>
+              ))}
+            </div>
+            <div className="msg-thread">
+              {(inquiry.messages ?? []).map((message, index) => (
+                <div key={index} className={`msg-bubble ${message.from === "me" ? "from-lender" : "from-client"}`}>{message.body}<div className="msg-bubble-meta">{message.at}</div></div>
+              ))}
+            </div>
+            <form onSubmit={(event) => { event.preventDefault(); if (!inqReply.trim()) return; persist((state) => ({ ...state, inquiries: state.inquiries.map((item) => item.id === inquiry.id ? { ...item, status: item.status === "new" ? "contacted" : item.status, messages: [...(item.messages ?? []), { from: "me", body: inqReply.trim(), at: "Just now" }] } : item) })); setInqReply(""); }} style={{ padding: 16, display: "flex", gap: 8 }}>
+              <input className="login-input" value={inqReply} onChange={(e) => setInqReply(e.target.value)} placeholder="Reply" />
+              <button type="submit" className="lender-topbar-btn">Send</button>
+            </form>
+            <div style={{ padding: 16, display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" className="pill-btn" onClick={() => setCrmOpen(true)}>Forward to CRM</button>
+              <button type="button" className="pill-btn" onClick={() => { downloadFile(`${inquiry.name}-inquiry.txt`, `${inquiry.name}\n${inquiry.type}\n${inquiry.detail}\n${(inquiry.messages ?? []).map((item) => item.body).join("\n")}`); window.print(); setToast("Inquiry summary ready to print"); }}>Export PDF</button>
+              <button type="button" className="pill-btn" onClick={() => setEmailFollow(true)}>Send email follow-up</button>
+              <button type="button" className="pill-btn" onClick={() => { persist((state) => ({ ...state, inquiries: state.inquiries.map((item) => item.id === inquiry.id ? { ...item, archived: true } : item) })); setInquiryId(null); setToast("Inquiry archived"); }}>Archive</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {billingOpen ? <div className="install-modal" onClick={() => setBillingOpen(false)}><div className="install-card" onClick={(event) => event.stopPropagation()}><h2>Manage billing</h2><p style={{ fontSize: 13, margin: "8px 0" }}>Visa ending 4242 (placeholder)</p>{extras.invoices.map((item) => <div key={item.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><span>{item.date}</span><span>{item.amount}</span><span>{item.status}</span></div>)}<button type="button" className="login-btn" onClick={() => setBillingOpen(false)}>Close</button></div></div> : null}
+      {crmOpen ? <ConfirmModal open title="Forward to CRM" body="This inquiry will be marked as forwarded to your CRM." confirmLabel="Forward" onCancel={() => setCrmOpen(false)} onConfirm={() => { setCrmOpen(false); setToast("Forwarded to CRM"); }} /> : null}
+      {emailFollow ? <ConfirmModal open title="Send email follow-up" body={`Send a follow-up email to ${inquiry?.email ?? "the client"}?`} confirmLabel="Send email" onCancel={() => setEmailFollow(false)} onConfirm={() => { setEmailFollow(false); setToast("Follow-up email queued"); }} /> : null}
+      {upgradePlan ? <ConfirmModal open title={`Upgrade to ${upgradePlan}?`} body={`Preview: switch from ${extras.plan} to ${upgradePlan}.`} confirmLabel="Confirm upgrade" onCancel={() => setUpgradePlan(null)} onConfirm={() => { persist((state) => ({ ...state, plan: upgradePlan })); setUpgradePlan(null); setToast(`Plan updated to ${upgradePlan}`); }} /> : null}
+      <ConfirmModal open={Boolean(removeId)} title="Remove from portfolio?" body="This client will be removed from your lender portfolio." confirmLabel="Remove" onCancel={() => setRemoveId(null)} onConfirm={() => { persist((state) => ({ ...state, clients: state.clients.filter((item) => item.owner?.id !== removeId) })); setRemoveId(null); setClientId(null); setToast("Client removed"); }} />
+      {bulkMsg ? <Prompt title={bulkMsg === "email" ? "Email template" : "In-app message"} onClose={() => setBulkMsg(null)} onSubmit={(text) => { persist((state) => ({ ...state, messages: [{ id: `b-${Date.now()}`, name: `${selected.length} clients`, initials: "BC", preview: text, type: "general", unread: false, messages: [{ from: "me", body: text, at: "Just now" }] }, ...state.messages] })); setBulkMsg(null); setToast("Message sent"); }} /> : null}
+      {bulkTag ? <Prompt title="Assign tag" onClose={() => setBulkTag(false)} onSubmit={(tag) => { persist((state) => ({ ...state, clients: state.clients.map((item) => selected.includes(item.owner?.id ?? "") ? { ...item, tags: Array.from(new Set([...(item.tags ?? []), tag])) } : item) })); setBulkTag(false); setToast("Tag assigned"); }} /> : null}
+      <Toast message={toast} onDone={() => setToast(null)} />
+    </div>
+  );
+}
+
+function MessagePane({ thread, reply, setReply, onSend }: { thread?: MessageThread; reply: string; setReply: (value: string) => void; onSend: () => void }) {
+  if (!thread) return <div style={{ padding: 20 }}>Select a conversation</div>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column" }}>
+      <div style={{ padding: 16, borderBottom: ".5px solid rgba(0,0,0,.07)", fontWeight: 600 }}>{thread.name}</div>
+      <div className="msg-thread" style={{ flex: 1 }}>
+        {thread.messages.map((message, index) => (
+          <div key={index} className={`msg-bubble ${message.from === "me" ? "from-lender" : "from-client"}`}>{message.body}<div className="msg-bubble-meta">{message.at}</div></div>
+        ))}
+      </div>
+      <form onSubmit={(event) => { event.preventDefault(); onSend(); }} style={{ padding: 12, display: "flex", gap: 8 }}>
+        <input className="login-input" value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Type a message..." />
+        <button type="submit" className="lender-topbar-btn">Send</button>
+      </form>
+    </div>
+  );
+}
+
+function LenderBroadcast({ prefill, broadcasts, onSave }: { prefill: { audience: string; subject: string; body: string } | null; broadcasts: Broadcast[]; onSave: (item: Broadcast) => void }) {
+  const [audience, setAudience] = useState(prefill?.audience ?? "All clients");
+  const [channels, setChannels] = useState<string[]>(["In-app", "Email"]);
+  const [subject, setSubject] = useState(prefill?.subject ?? "Rate update — refinance opportunity available");
+  const [body, setBody] = useState(prefill?.body ?? "Hi, rates have recently moved. Reply if you want a refinance review.");
+  const [date, setDate] = useState("");
+
+  useEffect(() => {
+    if (!prefill) return;
+    setAudience(prefill.audience);
+    setSubject(prefill.subject);
+    setBody(prefill.body);
+  }, [prefill]);
+
+  function save(status: Broadcast["status"]) {
+    onSave({ id: `lbc-${Date.now()}`, title: subject, subject, body, audience, status, created_at: new Date().toISOString(), recipients: audience === "All clients" ? 15 : 6, channels, scheduledFor: date || null, openRate: status === "sent" ? 0 : null });
+  }
+
+  return (
+    <div className="lender-tab-view active">
+      <div className="broadcast-composer">
+        <div style={{ fontWeight: 600, marginBottom: 12 }}>+ New broadcast</div>
+        <select className="abp-select" value={audience} onChange={(e) => setAudience(e.target.value)} style={{ marginBottom: 8 }}>
+          <option>All clients</option>
+          <option>Rate &gt; 6.5%</option>
+          <option>High equity</option>
+          <option>New buyers</option>
+        </select>
+        <div style={{ display: "flex", gap: 10, marginBottom: 8 }}>
+          {["In-app", "Email", "SMS"].map((channel) => (
+            <label key={channel} style={{ fontSize: 13 }}><input type="checkbox" checked={channels.includes(channel)} onChange={() => setChannels((current) => current.includes(channel) ? current.filter((item) => item !== channel) : [...current, channel])} /> {channel}</label>
+          ))}
+        </div>
+        <input className="abp-input" value={subject} onChange={(e) => setSubject(e.target.value)} style={{ marginBottom: 8 }} />
+        <textarea className="abp-textarea" value={body} onChange={(e) => setBody(e.target.value)} />
+        <input className="abp-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ marginTop: 8 }} />
+        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+          <button type="button" className="lender-topbar-btn" onClick={() => save("sent")}>Send now</button>
+          <button type="button" className="pill-btn" onClick={() => save("scheduled")}>Schedule</button>
+          <button type="button" className="pill-btn" onClick={() => save("draft")}>Save draft</button>
+        </div>
+      </div>
+      <div className="lender-card" style={{ overflowX: "auto" }}>
+        <table className="client-table">
+          <thead><tr><th>Subject</th><th>Recipients</th><th>Status</th><th>Open rate</th></tr></thead>
+          <tbody>
+            {broadcasts.map((item) => (
+              <tr key={item.id}><td>{item.title}</td><td>{item.recipients}</td><td>{item.status}</td><td>{item.openRate != null ? `${item.openRate}%` : "—"}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function LenderProfile({ profile, extras, onSave, onPending }: { profile: LenderBundle["profile"]; extras: LenderPortalExtras; onSave: (patch: Partial<LenderBundle["profile"]>) => Promise<void>; onPending: (id: string, approve: boolean) => void }) {
+  const [name, setName] = useState(profile.full_name ?? "");
+  const [company, setCompany] = useState(profile.company ?? "");
+  const [email, setEmail] = useState(profile.email ?? "");
+  const [phone, setPhone] = useState(profile.phone ?? "");
+  const [nmls, setNmls] = useState(profile.nmls_number ?? "204817");
+  const [areas, setAreas] = useState((profile.service_areas ?? "Salt Lake County, Utah County, Davis County").split(",").map((item) => item.trim()).filter(Boolean));
+  const [areaDraft, setAreaDraft] = useState("");
+  const [autoAccept, setAutoAccept] = useState(profile.auto_accept ?? true);
+  const [notifyEmail, setNotifyEmail] = useState(profile.notification_email ?? profile.email ?? "");
+  const [n1, setN1] = useState(profile.notify_inquiries ?? true);
+  const [n2, setN2] = useState(profile.notify_rate_drop ?? true);
+  const [n3, setN3] = useState(profile.notify_digest ?? false);
+  const nmlsOk = /^\d{4,12}$/.test(nmls);
+
+  return (
+    <div className="lender-tab-view active">
+      <div className="profile-grid">
+        <div className="lender-profile-group">
+          <div className="lender-profile-title">Account details</div>
+          <input className="lender-profile-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" />
+          <input className="lender-profile-input" style={{ marginTop: 8 }} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Company" />
+          <input className="lender-profile-input" style={{ marginTop: 8 }} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" />
+          <input className="lender-profile-input" style={{ marginTop: 8 }} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone" />
+          <input className="lender-profile-input" style={{ marginTop: 8, borderColor: nmlsOk ? undefined : "#993C1D" }} value={nmls} onChange={(e) => setNmls(e.target.value)} placeholder="NMLS #" />
+          {!nmlsOk ? <div style={{ fontSize: 12, color: "#993C1D" }}>NMLS must be 4–12 digits.</div> : null}
+          <div style={{ marginTop: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {areas.map((area) => <button key={area} type="button" className="filter-chip" onClick={() => setAreas((current) => current.filter((item) => item !== area))}>{area} ×</button>)}
+          </div>
+          <form onSubmit={(event: FormEvent) => { event.preventDefault(); if (areaDraft.trim()) { setAreas((current) => [...current, areaDraft.trim()]); setAreaDraft(""); } }} style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            <input className="lender-profile-input" value={areaDraft} onChange={(e) => setAreaDraft(e.target.value)} placeholder="Add service area" />
+            <button type="submit" className="pill-btn">Add</button>
+          </form>
+        </div>
+        <div>
+          <div className="lender-profile-group">
+            <label style={{ display: "flex", justifyContent: "space-between" }}>Auto-accept connections <input type="checkbox" checked={autoAccept} onChange={(e) => setAutoAccept(e.target.checked)} /></label>
+            {!autoAccept ? extras.pending.map((item) => (
+              <div key={item.id} className="pending-row">
+                <div style={{ flex: 1 }}><div>{item.name}</div><div style={{ fontSize: 11, color: "#8C8478" }}>{item.address}</div></div>
+                <button type="button" className="lender-topbar-btn" onClick={() => onPending(item.id, true)}>Approve</button>
+                <button type="button" className="pill-btn" onClick={() => onPending(item.id, false)}>Deny</button>
+              </div>
+            )) : null}
+          </div>
+          <div className="lender-profile-group">
+            <div className="lender-profile-title">Notifications</div>
+            <input className="lender-profile-input" value={notifyEmail} onChange={(e) => setNotifyEmail(e.target.value)} />
+            <label style={{ display: "flex", justifyContent: "space-between", marginTop: 10 }}>New inquiries <input type="checkbox" checked={n1} onChange={(e) => setN1(e.target.checked)} /></label>
+            <label style={{ display: "flex", justifyContent: "space-between", marginTop: 10 }}>Rate-drop opportunities <input type="checkbox" checked={n2} onChange={(e) => setN2(e.target.checked)} /></label>
+            <label style={{ display: "flex", justifyContent: "space-between", marginTop: 10 }}>Weekly portfolio digest <input type="checkbox" checked={n3} onChange={(e) => setN3(e.target.checked)} /></label>
+          </div>
+          <PortalSwitch current="lender" />
+        </div>
+      </div>
+      <button type="button" className="lender-topbar-btn" disabled={!nmlsOk} onClick={() => onSave({ full_name: name, company, email, phone, nmls_number: nmls, service_areas: areas.join(", "), auto_accept: autoAccept, notification_email: notifyEmail, notify_inquiries: n1, notify_rate_drop: n2, notify_digest: n3 })}>Save changes</button>
+    </div>
+  );
+}
+
+function Prompt({ title, onClose, onSubmit }: { title: string; onClose: () => void; onSubmit: (value: string) => void }) {
+  const [value, setValue] = useState("");
+  return (
+    <div className="install-modal" onClick={onClose}>
+      <form className="install-card" onClick={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); if (value.trim()) onSubmit(value.trim()); }}>
+        <h2>{title}</h2>
+        <input className="login-input" style={{ marginTop: 8 }} value={value} onChange={(e) => setValue(e.target.value)} required />
+        <button type="submit" className="login-btn">Save</button>
+      </form>
     </div>
   );
 }

@@ -1511,6 +1511,7 @@ export function destinationForProfile(profile: Profile | null): string {
   if (!profile.onboarding_completed) return "/onboarding";
   if (profile.role === "agent") return "/agent";
   if (profile.role === "lender") return "/lender";
+  if (profile.role === "admin") return "/admin";
   return "/dashboard";
 }
 

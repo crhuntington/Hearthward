@@ -152,6 +152,9 @@ export function ProfileTab({
           <button type="button" onClick={() => onSwitch("lender")}>
             Lender
           </button>
+          <button type="button" onClick={() => onSwitch("admin")}>
+            Admin
+          </button>
         </div>
       </div>
       <div style={{ padding: "0 14px 24px" }}>

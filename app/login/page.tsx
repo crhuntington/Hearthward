@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { InstallModal } from "@/components/InstallPanel";
 import { destinationForProfile, enterDemo, signInWithPassword } from "@/lib/data";
+import { portalPath } from "@/lib/portal-store";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { DemoRole } from "@/lib/types";
 
@@ -23,7 +24,7 @@ export default function LoginPage() {
     setError(null);
     if (!configured) {
       enterDemo(role);
-      router.push(role === "agent" ? "/agent" : role === "lender" ? "/lender" : "/dashboard");
+      router.push(portalPath(role));
       return;
     }
     setBusy(true);
@@ -39,7 +40,7 @@ export default function LoginPage() {
 
   function startDemo(nextRole: DemoRole) {
     enterDemo(nextRole);
-    router.push(nextRole === "agent" ? "/agent" : nextRole === "lender" ? "/lender" : "/dashboard");
+    router.push(portalPath(nextRole));
   }
 
   return (
@@ -57,9 +58,10 @@ export default function LoginPage() {
         <div className="login-title">Welcome back</div>
         <div className="login-sub">Sign in to your account. Choose your role to get started.</div>
         <div className="login-role-row">
-          <RoleButton selected={role === "homeowner"} onClick={() => setRole("homeowner")} label="Homeowner" />
-          <RoleButton selected={role === "agent"} onClick={() => setRole("agent")} label="Real Estate Agent" />
-          <RoleButton selected={role === "lender"} onClick={() => setRole("lender")} label="Mortgage Lender" />
+          <RoleButton id="role-homeowner" selected={role === "homeowner"} onClick={() => setRole("homeowner")} label="Homeowner" />
+          <RoleButton id="role-agent" selected={role === "agent"} onClick={() => setRole("agent")} label="Real Estate Agent" />
+          <RoleButton id="role-lender" selected={role === "lender"} onClick={() => setRole("lender")} label="Mortgage Lender" />
+          <RoleButton id="role-admin" selected={role === "admin"} onClick={() => setRole("admin")} label="Admin" admin />
         </div>
         <div className="login-field">
           <div className="login-field-label">Email address</div>
@@ -83,6 +85,9 @@ export default function LoginPage() {
           <button type="button" className="login-demo-btn" onClick={() => startDemo("lender")}>
             Demo: Lender
           </button>
+          <button type="button" className="login-demo-btn" style={{ background: "#22303E", color: "#fff", borderColor: "#22303E" }} onClick={() => startDemo("admin")}>
+            Demo: Admin
+          </button>
         </div>
         <p style={{ marginTop: 16, textAlign: "center", fontSize: 13, color: "#8C8478" }}>
           New to Toft?{" "}
@@ -100,10 +105,30 @@ export default function LoginPage() {
   );
 }
 
-function RoleButton({ selected, onClick, label }: { selected: boolean; onClick: () => void; label: string }) {
+function RoleButton({
+  id,
+  selected,
+  onClick,
+  label,
+  admin,
+}: {
+  id: string;
+  selected: boolean;
+  onClick: () => void;
+  label: string;
+  admin?: boolean;
+}) {
   return (
-    <button type="button" className={`login-role-btn ${selected ? "sel" : ""}`} onClick={onClick}>
-      <span className="login-role-label">{label}</span>
+    <button
+      id={id}
+      type="button"
+      className={`login-role-btn ${selected ? "sel" : ""}`}
+      onClick={onClick}
+      style={admin ? { borderColor: "rgba(34,48,62,.3)", background: selected ? "#22303E" : "#22303E" } : undefined}
+    >
+      <span className="login-role-label" style={admin ? { color: "#fff" } : undefined}>
+        {label}
+      </span>
     </button>
   );
 }

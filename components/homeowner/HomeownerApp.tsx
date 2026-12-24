@@ -209,7 +209,7 @@ export function HomeownerApp() {
               }}
               onSwitch={(role) => {
                 switchPortal(role);
-                router.push(role === "agent" ? "/agent" : role === "lender" ? "/lender" : "/dashboard");
+                router.push(role === "agent" ? "/agent" : role === "lender" ? "/lender" : role === "admin" ? "/admin" : "/dashboard");
               }}
             />
           ) : null}
