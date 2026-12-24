@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useState } from "react";
-import { previewInvite, signUpWithPassword } from "@/lib/data";
+import { enterDemo, joinHousehold, previewHousehold, previewInvite, signUpWithPassword } from "@/lib/data";
 import { setPendingInviteToken } from "@/lib/demo-store";
+import { writePendingHousehold } from "@/lib/local-store";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { InvitePreview, Role } from "@/lib/types";
 
@@ -16,19 +17,32 @@ export default function SignupPage() {
   );
 }
 
+function passwordScore(value: string) {
+  let score = 0;
+  if (value.length >= 8) score += 1;
+  if (/\d/.test(value)) score += 1;
+  if (/[^A-Za-z0-9]/.test(value)) score += 1;
+  if (value.length >= 12) score += 1;
+  return score;
+}
+
 function SignupForm() {
   const router = useRouter();
   const params = useSearchParams();
   const inviteToken = params.get("invite");
+  const householdCode = params.get("household") || params.get("invite_code");
   const configured = isSupabaseConfigured();
   const [role, setRole] = useState<Role>("homeowner");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [terms, setTerms] = useState(false);
   const [invite, setInvite] = useState<InvitePreview | null>(null);
+  const [household, setHousehold] = useState<{ code: string; address: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const score = passwordScore(password);
 
   useEffect(() => {
     if (!inviteToken) return;
@@ -42,17 +56,40 @@ function SignupForm() {
     });
   }, [inviteToken]);
 
+  useEffect(() => {
+    if (!householdCode) return;
+    writePendingHousehold(householdCode);
+    previewHousehold(householdCode).then((result) => {
+      if (result) {
+        setHousehold(result);
+        setRole("homeowner");
+      }
+    });
+  }, [householdCode]);
+
+  async function finishDemo() {
+    enterDemo(role, { onboarding: true, fullName, email });
+    if (householdCode) await joinHousehold(householdCode);
+    router.push("/onboarding");
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
     setNotice(null);
+    if (!terms) {
+      setError("Please agree to the Terms of Service and Privacy Policy.");
+      return;
+    }
     if (!configured) {
-      setError("Supabase keys are not set yet. Use Demo Mode from the login screen.");
+      await finishDemo();
       return;
     }
     setBusy(true);
     try {
+      if (householdCode) writePendingHousehold(householdCode);
       const result = await signUpWithPassword({ email, password, fullName, role, inviteToken });
+      if (householdCode) await joinHousehold(householdCode);
       if (result.session) router.push("/onboarding");
       else setNotice("Check your email to confirm the account, then sign in.");
     } catch (err) {
@@ -69,6 +106,12 @@ function SignupForm() {
       </div>
       <form className="login-card" onSubmit={onSubmit}>
         <div className="login-title">Create your account</div>
+        {household ? (
+          <p style={{ fontSize: 13, background: "#FFF7F5", padding: 10, borderRadius: 10 }}>
+            Joining household {household.code}
+            {household.address ? ` · ${household.address}` : ""}
+          </p>
+        ) : null}
         {invite ? (
           <p style={{ fontSize: 13, background: "#FFF7F5", padding: 10, borderRadius: 10 }}>
             {invite.agent_name ?? "Your agent"} invited you to Toft{invite.home_address ? ` for ${invite.home_address}` : ""}.
@@ -76,6 +119,14 @@ function SignupForm() {
         ) : (
           <div className="login-sub">Choose a role, then create your login.</div>
         )}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
+          <button type="button" className="pill-btn" onClick={() => void finishDemo()}>
+            Continue with Google
+          </button>
+          <button type="button" className="pill-btn" onClick={() => void finishDemo()}>
+            Continue with Apple
+          </button>
+        </div>
         <div className="login-role-row">
           {(["homeowner", "agent", "lender"] as Role[]).map((item) => (
             <button key={item} type="button" className={`login-role-btn ${role === item ? "sel" : ""}`} onClick={() => setRole(item)}>
@@ -86,6 +137,16 @@ function SignupForm() {
         <input className="login-input" placeholder="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
         <input className="login-input" style={{ marginTop: 8 }} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <input className="login-input" style={{ marginTop: 8 }} type="password" minLength={8} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <div style={{ height: 4, borderRadius: 2, background: "#E4DED4", marginTop: 8, overflow: "hidden" }}>
+          <i style={{ display: "block", height: "100%", width: `${(score / 4) * 100}%`, background: score < 2 ? "#A33A2A" : score < 3 ? "#B07A12" : "#3F7A3A" }} />
+        </div>
+        <div style={{ fontSize: 12, color: "#8C8478", marginTop: 4 }}>
+          {password.length < 8 ? "Use 8+ characters with a number or symbol." : ["", "Weak", "Okay", "Strong", "Very strong"][score]}
+        </div>
+        <label style={{ display: "flex", gap: 8, marginTop: 10, fontSize: 13 }}>
+          <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+          I agree to the Terms of Service and Privacy Policy.
+        </label>
         {error ? <p style={{ color: "#993C1D", fontSize: 13, marginTop: 8 }}>{error}</p> : null}
         {notice ? <p style={{ color: "#3B6D11", fontSize: 13, marginTop: 8 }}>{notice}</p> : null}
         <button className="login-btn" type="submit" disabled={busy}>

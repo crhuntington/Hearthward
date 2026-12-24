@@ -3,28 +3,37 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DesktopStage } from "@/components/DesktopStage";
+import { ApplianceDetail } from "@/components/homeowner/ApplianceDetail";
+import { GettingStarted } from "@/components/homeowner/GettingStarted";
+import { GuidedTour, TOUR_STOP_COUNT } from "@/components/homeowner/GuidedTour";
 import { ProfileTab } from "@/components/homeowner/ProfileTab";
-import { SystemDetail } from "@/components/homeowner/SystemDetail";
+import { PhotoSlots, SystemDetail } from "@/components/homeowner/SystemDetail";
 import { InstallModal } from "@/components/InstallPanel";
 import { BOOSTERS } from "@/lib/boosters";
-import { HOME_SYSTEMS, SYSTEM_CATEGORIES, APPLIANCE_CATEGORIES } from "@/lib/catalog";
+import { FREQUENCY_OPTIONS, HOME_SYSTEMS, REMINDER_OPTIONS, SYSTEM_CATEGORIES, APPLIANCE_CATEGORIES, frequencyLabel } from "@/lib/catalog";
 import {
   addAppliance,
   addCustomTask,
   addHomePartner,
+  dismissChecklist,
   markTaskDone,
+  markTourDone,
+  refreshMarketRate,
   requestPartnerQuote,
-  resetSystemSchedule,
+  resetAllSystemSchedules,
+  sendAgentMessage,
+  setPreviewMember,
   signOutEverywhere,
   switchPortal,
   toggleSystem,
+  undoTaskDone,
   updateHome,
 } from "@/lib/data";
-import { currentSeason, formatDisplayDate, greetingForHour, todayISO } from "@/lib/dates";
+import { calcNextDue, currentSeason, formatDisplayDate, formatDisplayDateTime, greetingForHour, todayISO } from "@/lib/dates";
 import { initials, money, monthlyPayment, pct } from "@/lib/money";
-import { PARTNER_CATEGORIES } from "@/lib/partners";
+import { PARTNER_CATEGORIES, PARTNER_FORM_CATEGORIES } from "@/lib/partners";
 import { useHomeowner } from "@/lib/useHomeowner";
-import type { Home, HomeSystem, MaintenanceTask, Partner, ServiceLog } from "@/lib/types";
+import type { Appliance, Home, HomeSystem, MaintenanceTask, Partner, ServiceLog, TaskHistoryEvent } from "@/lib/types";
 
 type Tab = "home" | "maint" | "value" | "partners" | "profile";
 
@@ -34,11 +43,33 @@ export function HomeownerApp() {
   const [tab, setTab] = useState<Tab>("home");
   const [sheet, setSheet] = useState<null | { kind: string; payload?: unknown }>(null);
   const [installOpen, setInstallOpen] = useState(false);
+  const [tourStep, setTourStep] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [tab]);
+
+  useEffect(() => {
+    if (!bundle) return;
+    if (!bundle.profile.onboarding_tour_done && tourStep === null) setTourStep(0);
+  }, [bundle, tourStep]);
+
+  useEffect(() => {
+    if (bundle?.previewMember) {
+      const allowed = {
+        home: bundle.previewMember.tab_home,
+        maint: bundle.previewMember.tab_maint,
+        value: bundle.previewMember.tab_value,
+        partners: bundle.previewMember.tab_partners,
+        profile: bundle.previewMember.tab_profile,
+      };
+      if (!allowed[tab]) {
+        const next = (Object.keys(allowed) as Tab[]).find((key) => allowed[key]);
+        if (next) setTab(next);
+      }
+    }
+  }, [bundle, tab]);
 
   if (error) return <p style={{ padding: 20, color: "#993C1D" }}>{error}</p>;
   if (!bundle) return <p style={{ padding: 20, color: "#8C8478" }}>Loading your home…</p>;
@@ -46,62 +77,130 @@ export function HomeownerApp() {
   const home = bundle.home;
   const value = home?.estimated_value ?? 487200;
   const balance = home?.mortgage_balance ?? 300000;
-  const purchase = home?.purchase_price ?? 399000;
   const equity = Math.max(0, value - balance);
   const rate = home?.interest_rate ?? 4.875;
   const firstName = bundle.profile.full_name?.split(" ")[0] || "there";
+  const member = bundle.previewMember;
+  const allowedTabs = {
+    home: member ? member.tab_home : true,
+    maint: member ? member.tab_maint : true,
+    value: member ? member.tab_value : true,
+    partners: member ? member.tab_partners : true,
+    profile: member ? member.tab_profile : true,
+  };
+  const visibleDocs = bundle.documents.filter((doc) => {
+    if (!member) return true;
+    const category = (doc.category ?? doc.name).toLowerCase();
+    if (category.includes("inspect")) return member.doc_inspection;
+    if (category.includes("clos")) return member.doc_closing;
+    if (category.includes("insur")) return member.doc_insurance;
+    return true;
+  });
   const enabledIds = new Set(bundle.systems.filter((system) => system.enabled).map((system) => system.id));
   const openTasks = bundle.tasks
-    .filter((task) => task.status !== "completed" && (!task.system_id || enabledIds.has(task.system_id)))
+    .filter((task) => task.status !== "completed" && task.enabled !== false && (!task.system_id || enabledIds.has(task.system_id) || bundle.appliances.some((item) => item.id === task.system_id)))
     .sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? ""));
+
+  async function finishTour() {
+    setTourStep(-1);
+    await markTourDone();
+    await reload();
+  }
 
   return (
     <DesktopStage>
       <div className="phone-app">
+        <div className="app-frame-header">
+          <span style={{ fontSize: 12, fontWeight: 600 }}>Homeowner</span>
+          <button
+            type="button"
+            onClick={async () => {
+              await signOutEverywhere();
+              router.push("/login");
+            }}
+          >
+            ← Switch account
+          </button>
+        </div>
+        {member ? (
+          <div style={{ background: "#FFF7F5", padding: "8px 14px", fontSize: 12, color: "#22303E", display: "flex", justifyContent: "space-between", gap: 8 }}>
+            <span>Previewing as {member.name}</span>
+            <button
+              type="button"
+              onClick={async () => {
+                await setPreviewMember(null);
+                await reload();
+              }}
+              style={{ background: "none", border: "none", color: "#C4694A", fontWeight: 600, minHeight: 28 }}
+            >
+              Exit preview
+            </button>
+          </div>
+        ) : null}
         <div className="scroll" ref={scrollRef}>
-          {tab === "home" ? (
+          {tab === "home" && allowedTabs.home ? (
             <HomeTab
               key={home?.id ?? "home"}
               firstName={firstName}
               bundleAgent={bundle.agent}
               value={value}
-              purchase={purchase}
               equity={equity}
+              balance={balance}
+              rate={rate}
               posts={bundle.posts}
               tasks={openTasks.slice(0, 4)}
+              showChecklist={!bundle.profile.checklist_dismissed}
+              checklistState={{
+                home: Boolean(home?.address),
+                maint: bundle.tasks.some((task) => task.status === "completed") || bundle.historyEvents.length > 0,
+                value: Boolean(home?.mortgage_balance),
+                message: bundle.messages.some((thread) => thread.id === "msg-agent" && thread.messages.some((item) => item.from === "me")),
+                docs: bundle.documents.some((doc) => Boolean(doc.file_data) || doc.notes === "Just uploaded"),
+                partners: bundle.partners.some((partner) => partner.addedByMe),
+              }}
               onTab={setTab}
               onSheet={setSheet}
+              onReplayTour={() => setTourStep(0)}
+              onDismissChecklist={async () => {
+                await dismissChecklist();
+                await reload();
+              }}
             />
           ) : null}
-          {tab === "maint" ? (
+          {tab === "maint" && allowedTabs.maint ? (
             <MaintTab
               key={home?.id ?? "maint"}
               bundleSystems={bundle.systems}
               tasks={bundle.tasks}
               appliances={bundle.appliances}
               serviceLogs={bundle.serviceLogs}
+              historyEvents={bundle.historyEvents}
+              actorName={bundle.profile.full_name ?? "Sarah Chen"}
               onReload={reload}
               onSheet={setSheet}
             />
           ) : null}
-          {tab === "value" ? (
+          {tab === "value" && allowedTabs.value ? (
             <ValueTab
               key={home?.id ?? "value"}
               home={home}
               value={value}
               balance={balance}
               rate={rate}
+              marketRate={bundle.marketRate}
+              marketRatePrev={bundle.marketRatePrev}
+              marketRateAsOf={bundle.marketRateAsOf}
               agentName={bundle.agent?.full_name ?? "James Monroe"}
               lenderName={bundle.lender?.name ?? "Rachel Barnes"}
               onSave={reload}
               onSheet={setSheet}
             />
           ) : null}
-          {tab === "partners" ? <PartnersTab partners={bundle.partners} homeId={home?.id ?? ""} agentName={bundle.agent?.full_name ?? "your agent"} onReload={reload} /> : null}
-          {tab === "profile" ? (
+          {tab === "partners" && allowedTabs.partners ? <PartnersTab partners={bundle.partners} homeId={home?.id ?? ""} agentName={bundle.agent?.full_name ?? "your agent"} onReload={reload} /> : null}
+          {tab === "profile" && allowedTabs.profile ? (
             <ProfileTab
               key={home?.id ?? "profile"}
-              bundle={bundle}
+              bundle={{ ...bundle, documents: visibleDocs }}
               onReload={reload}
               onInstall={() => setInstallOpen(true)}
               onSignOut={async () => {
@@ -114,6 +213,9 @@ export function HomeownerApp() {
               }}
             />
           ) : null}
+          {!allowedTabs[tab] ? (
+            <p style={{ padding: 20, color: "#8C8478" }}>This tab is hidden for the current shared-access member.</p>
+          ) : null}
         </div>
         <nav className="bottom-nav">
           {(
@@ -124,13 +226,23 @@ export function HomeownerApp() {
               ["partners", "Partners"],
               ["profile", "Profile"],
             ] as const
-          ).map(([id, label]) => (
-            <button key={id} type="button" className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
-              <NavIcon name={id} />
-              <span>{label}</span>
-            </button>
-          ))}
+          )
+            .filter(([id]) => allowedTabs[id])
+            .map(([id, label]) => (
+              <button key={id} type="button" className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
+                <NavIcon name={id} />
+                <span>{label}</span>
+              </button>
+            ))}
         </nav>
+        {tourStep !== null && tourStep >= 0 ? (
+          <GuidedTour
+            step={tourStep}
+            onBack={() => setTourStep((current) => Math.max(0, (current ?? 0) - 1))}
+            onNext={() => setTourStep((current) => Math.min(TOUR_STOP_COUNT - 1, (current ?? 0) + 1))}
+            onSkip={() => void finishTour()}
+          />
+        ) : null}
       </div>
 
       {sheet?.kind === "call" ? (
@@ -142,7 +254,12 @@ export function HomeownerApp() {
         </Sheet>
       ) : null}
       {sheet?.kind === "message" ? (
-        <MessageSheet name={bundle.agent?.full_name ?? "your agent"} onClose={() => setSheet(null)} />
+        <MessageSheet
+          name={bundle.agent?.full_name ?? "your agent"}
+          kind="agent"
+          onClose={() => setSheet(null)}
+          onSent={reload}
+        />
       ) : null}
       {sheet?.kind === "listings" ? (
         <Sheet title="Current listings" onClose={() => setSheet(null)}>
@@ -159,30 +276,22 @@ export function HomeownerApp() {
         </Sheet>
       ) : null}
       {sheet?.kind === "refi" ? (
-        <Sheet title="Request a rate quote" onClose={() => setSheet(null)}>
-          <p style={{ fontSize: 13, color: "#3D4B5C", marginBottom: 8 }}>
-            Rachel Barnes can send a refinance quote using your current value, balance, and rate.
-          </p>
-          <button
-            type="button"
-            className="login-btn"
-            onClick={async () => {
-              if (home) {
-                await requestPartnerQuote({
-                  homeId: home.id,
-                  partnerName: bundle.lender?.name ?? "Rachel Barnes",
-                  message: "Please send a refinance rate quote.",
-                });
-              }
-              setSheet(null);
-            }}
-          >
-            Send quote request
-          </button>
-        </Sheet>
+        <MessageSheet
+          name={bundle.lender?.name ?? "Rachel Barnes"}
+          kind="refi"
+          defaultText="Please send a refinance rate quote using my current value, balance, and rate."
+          onClose={() => setSheet(null)}
+          onSent={reload}
+        />
       ) : null}
       {sheet?.kind === "strategize" ? (
-        <MessageSheet name={bundle.agent?.full_name ?? "James Monroe"} onClose={() => setSheet(null)} />
+        <MessageSheet
+          name={bundle.agent?.full_name ?? "James Monroe"}
+          kind="strategize"
+          defaultText="I'd like help prioritizing upgrades and next steps for my home."
+          onClose={() => setSheet(null)}
+          onSent={reload}
+        />
       ) : null}
       {sheet?.kind === "done" ? (
         <MarkDoneForm
@@ -212,22 +321,32 @@ function HomeTab({
   firstName,
   bundleAgent,
   value,
-  purchase,
   equity,
+  balance,
+  rate,
   posts,
   tasks,
+  showChecklist,
+  checklistState,
   onTab,
   onSheet,
+  onReplayTour,
+  onDismissChecklist,
 }: {
   firstName: string;
   bundleAgent: { full_name: string | null; company: string | null } | null;
   value: number;
-  purchase: number;
   equity: number;
+  balance: number;
+  rate: number;
   posts: { id: string; text: string; time: string }[];
   tasks: MaintenanceTask[];
+  showChecklist: boolean;
+  checklistState: { home: boolean; maint: boolean; value: boolean; message: boolean; docs: boolean; partners: boolean };
   onTab: (tab: Tab) => void;
   onSheet: (sheet: { kind: string; payload?: unknown }) => void;
+  onReplayTour: () => void;
+  onDismissChecklist: () => Promise<void>;
 }) {
   const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   return (
@@ -240,6 +359,11 @@ function HomeTab({
           <div style={{ color: "rgba(255,255,255,.55)", fontSize: 12, marginTop: 2 }}>{today}</div>
         </div>
       </div>
+      {showChecklist ? (
+        <div style={{ padding: "10px 14px 0" }}>
+          <GettingStarted state={checklistState} onGo={onTab} onReplay={onReplayTour} onDismiss={() => void onDismissChecklist()} />
+        </div>
+      ) : null}
       {bundleAgent ? (
         <div className="agent-card">
           <div className="agent-card-label">
@@ -283,16 +407,16 @@ function HomeTab({
         </div>
         <div className="val-stat-strip">
           <div className="val-stat">
-            <div className="val-stat-label">Purchase Price</div>
-            <div className="val-stat-val">{money(purchase)}</div>
-          </div>
-          <div className="val-stat">
             <div className="val-stat-label">Equity</div>
             <div className="val-stat-val equity">{money(equity)}</div>
           </div>
           <div className="val-stat">
-            <div className="val-stat-label">Est. Value</div>
-            <div className="val-stat-val">{money(value)}</div>
+            <div className="val-stat-label">Balance</div>
+            <div className="val-stat-val">{money(balance)}</div>
+          </div>
+          <div className="val-stat">
+            <div className="val-stat-label">Rate</div>
+            <div className="val-stat-val">{pct(rate)}</div>
           </div>
         </div>
       </div>
@@ -344,13 +468,17 @@ function MaintTab({
   tasks,
   appliances,
   serviceLogs,
+  historyEvents,
+  actorName,
   onReload,
   onSheet,
 }: {
   bundleSystems: HomeSystem[];
   tasks: MaintenanceTask[];
-  appliances: { id: string; name: string; category: string | null; brand: string | null }[];
+  appliances: Appliance[];
   serviceLogs: ServiceLog[];
+  historyEvents: TaskHistoryEvent[];
+  actorName: string;
   onReload: () => Promise<void>;
   onSheet: (sheet: { kind: string; payload?: unknown }) => void;
 }) {
@@ -359,6 +487,7 @@ function MaintTab({
   const [filter, setFilter] = useState("all");
   const [manage, setManage] = useState(false);
   const [detail, setDetail] = useState<HomeSystem | null>(null);
+  const [applianceDetail, setApplianceDetail] = useState<Appliance | null>(null);
   const [addTask, setAddTask] = useState(false);
   const [addApp, setAddApp] = useState(false);
 
@@ -375,7 +504,7 @@ function MaintTab({
     if (period === "m") return task.due_date <= monthEnd || task.status === "overdue";
     return task.due_date > monthEnd && task.due_date <= nextEnd;
   });
-  const history = tasks.filter((task) => task.status === "completed").sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? ""));
+  const history = [...historyEvents].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
 
   if (detail) {
     return (
@@ -384,6 +513,18 @@ function MaintTab({
         tasks={tasks.filter((task) => task.system_id === detail.id)}
         logs={serviceLogs.filter((log) => log.system_id === detail.id)}
         onBack={() => setDetail(null)}
+        onReload={onReload}
+      />
+    );
+  }
+
+  if (applianceDetail) {
+    return (
+      <ApplianceDetail
+        appliance={applianceDetail}
+        tasks={tasks.filter((task) => task.system_id === applianceDetail.id)}
+        logs={serviceLogs.filter((log) => log.system_id === applianceDetail.id)}
+        onBack={() => setApplianceDetail(null)}
         onReload={onReload}
       />
     );
@@ -416,7 +557,7 @@ function MaintTab({
               This Month
             </button>
             <button type="button" className={`period-tab ${period === "n" ? "active" : ""}`} id="ptab-n" onClick={() => setPeriod("n")}>
-              Next
+              Next 3 Months
             </button>
             <button type="button" className={`period-tab ${period === "all" ? "active" : ""}`} onClick={() => setPeriod("all")}>
               All
@@ -453,6 +594,27 @@ function MaintTab({
               </div>
             </div>
           ))}
+          {tasks
+            .filter((task) => task.status === "completed")
+            .slice(0, 3)
+            .map((task) => (
+              <div key={`done-${task.id}`} className="task-card">
+                <div className="task-title">{task.title}</div>
+                <div className="task-desc">
+                  Completed {formatDisplayDateTime(task.completed_at)} • {task.completed_by || actorName}
+                </div>
+                <button
+                  type="button"
+                  className="mark-done-btn"
+                  onClick={async () => {
+                    await undoTaskDone(task.id, actorName);
+                    await onReload();
+                  }}
+                >
+                  Undo
+                </button>
+              </div>
+            ))}
           <button type="button" className="add-btn-dashed" onClick={() => setAddTask(true)}>
             + Add custom task
           </button>
@@ -489,12 +651,18 @@ function MaintTab({
               <div className="sl">Custom appliances</div>
               <div className="app-list">
                 {appliances.map((item) => (
-                  <div key={item.id} className="app-row">
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="app-row"
+                    onClick={() => setApplianceDetail(item)}
+                    style={{ width: "100%", background: "transparent", border: "none", textAlign: "left" }}
+                  >
                     <div className="app-info">
                       <div className="app-name">{item.name}</div>
                       <div className="app-sub">{[item.brand, item.category].filter(Boolean).join(" · ")}</div>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </>
@@ -511,20 +679,25 @@ function MaintTab({
             <div style={{ fontSize: 15, fontWeight: 700, color: "#22303E" }}>Completion history</div>
             <div style={{ fontSize: 12, color: "#8C8478" }}>A log of all completed maintenance tasks</div>
           </div>
-          {history.map((task) => (
-            <button
-              key={task.id}
-              type="button"
-              className="task-card"
-              onClick={() => onSheet({ kind: "history", payload: task })}
-              style={{ display: "block", textAlign: "left" }}
-            >
-              <div className="task-title">{task.title}</div>
-              <div className="task-desc">{formatDisplayDate(task.completed_at)}</div>
-              <div className="task-meta">
-                <span className="meta-tag">{task.system_id ? systemMap.get(task.system_id)?.name : "Custom"}</span>
+          {history.map((event) => (
+            <div key={event.id} className="task-card">
+              <div className="task-title">{event.title}</div>
+              <div className="task-desc">
+                {event.action === "undone" ? "Undone" : "Completed"} {formatDisplayDateTime(event.created_at)} • {event.who || actorName}
               </div>
-            </button>
+              {event.action === "completed" && event.task_id && tasks.find((task) => task.id === event.task_id)?.status === "completed" ? (
+                <button
+                  type="button"
+                  className="mark-done-btn"
+                  onClick={async () => {
+                    await undoTaskDone(event.task_id!, actorName);
+                    await onReload();
+                  }}
+                >
+                  Undo
+                </button>
+              ) : null}
+            </div>
           ))}
           {history.length === 0 ? <div style={{ padding: 32, textAlign: "center", color: "#8C8478", fontSize: 13 }}>No completed tasks yet.</div> : null}
         </div>
@@ -559,14 +732,15 @@ function MaintTab({
             onClick={async () => {
               const homeId = bundleSystems[0]?.home_id;
               if (!homeId) return;
-              for (const system of bundleSystems) {
-                await resetSystemSchedule(homeId, system.id, system.system_key);
-              }
+              await resetAllSystemSchedules(
+                homeId,
+                bundleSystems.map((system) => ({ id: system.id, system_key: system.system_key })),
+              );
               await onReload();
               setManage(false);
             }}
           >
-            Reset to defaults
+            Reset all systems to defaults
           </button>
         </Sheet>
       ) : null}
@@ -582,6 +756,9 @@ function ValueTab({
   value,
   balance,
   rate,
+  marketRate,
+  marketRatePrev,
+  marketRateAsOf,
   agentName,
   lenderName,
   onSave,
@@ -591,6 +768,9 @@ function ValueTab({
   value: number;
   balance: number;
   rate: number;
+  marketRate: number;
+  marketRatePrev: number;
+  marketRateAsOf: string;
   agentName: string;
   lenderName: string;
   onSave: () => Promise<void>;
@@ -606,10 +786,18 @@ function ValueTab({
   const [editValue, setEditValue] = useState(String(value));
   const [editPurchase, setEditPurchase] = useState(String(home?.purchase_price ?? 399000));
   const [editBalance, setEditBalance] = useState(String(balance));
+  const [editRate, setEditRate] = useState(String(rate));
   const [boostCat, setBoostCat] = useState("all");
   const [openBoost, setOpenBoost] = useState<string | null>(null);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
-  const market = 6.89;
+  const market = marketRate || 6.45;
+  const trend = market - (marketRatePrev || market);
+  const [refreshing, setRefreshing] = useState(false);
+  const rateDelta = rate - market;
+  const refiBand = rateDelta >= 0.5 ? "opportunity" : Math.abs(rateDelta) < 0.5 ? "close" : "below";
+  const oldPayment = monthlyPayment(balance, rate, 30);
+  const newPayment = monthlyPayment(balance, market, 30);
+  const monthlySave = Math.max(0, Math.round(oldPayment - newPayment));
   const pi = monthlyPayment(Math.max(0, price - down), calcRate, term);
   const tax = Math.round(((home?.property_tax ?? 2440) / 12) * 100) / 100;
   const ins = Math.round(((home?.insurance ?? 1044) / 12) * 100) / 100;
@@ -635,6 +823,32 @@ function ValueTab({
         <button type="button" className={`s-tab ${section === "boost" ? "active" : ""}`} id="stab-boost" onClick={() => setSection("boost")}>
           Increase Value
         </button>
+      </div>
+      <div className="rate-banner">
+        <div className="rate-banner-left">
+          <span className="rate-banner-label">Avg 30-yr fixed rate</span>
+          <span className="rate-banner-rate">{pct(market, 2)}</span>
+          <span className="rate-banner-sub">
+            As of {formatDisplayDate(marketRateAsOf)} · Source: Freddie Mac
+          </span>
+        </div>
+        <div className="rate-banner-right">
+          <span className={`rate-banner-trend ${trend <= 0 ? "rate-trend-down" : "rate-trend-up"}`}>
+            {trend <= 0 ? "↓" : "↑"} {Math.abs(trend).toFixed(2)}% vs last week
+          </span>
+          <button
+            type="button"
+            className="rate-refresh-btn"
+            onClick={async () => {
+              setRefreshing(true);
+              await refreshMarketRate();
+              await onSave();
+              setRefreshing(false);
+            }}
+          >
+            {refreshing ? "Updating..." : "Refresh"}
+          </button>
+        </div>
       </div>
       {section === "ov" ? (
         <div id="section-ov">
@@ -687,6 +901,39 @@ function ValueTab({
               <input type="range" min={0} max={1200000} step={1000} value={loan} onChange={(e) => setLoan(Number(e.target.value))} />
             </div>
           </div>
+          {refiBand === "opportunity" ? (
+            <div className="card card-pad">
+              <span style={{ fontSize: 10, fontWeight: 700, background: "#EAF3DE", color: "#3B6D11", padding: "2px 8px", borderRadius: 20 }}>✓ Refi opportunity</span>
+              <p style={{ fontSize: 12, color: "#3B6D11", marginTop: 8 }}>
+                Your rate is {rateDelta.toFixed(2)}% above market. Estimated savings {money(monthlySave)}/month ({money(monthlySave * 12)}/year).
+              </p>
+            </div>
+          ) : null}
+          <div className="equity-breakdown">
+            <div className="eq-cell">
+              <div className="eq-cell-label">Sale Price</div>
+              <div className="eq-cell-val">{money(sale)}</div>
+            </div>
+            <div className="eq-cell">
+              <div className="eq-cell-label">Loan Payoff</div>
+              <div className="eq-cell-val">{money(loan)}</div>
+            </div>
+            <div className="eq-cell">
+              <div className="eq-cell-label">Est. Equity</div>
+              <div className="eq-cell-val green">{money(Math.max(0, sale - loan))}</div>
+            </div>
+          </div>
+          <div className="card card-pad" style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: "#22303E", marginBottom: 5 }}>Ready to use your equity?</div>
+              <div style={{ fontSize: 12, color: "#8C8478", lineHeight: 1.5 }}>
+                Whether you&apos;re thinking about selling, upgrading, or refinancing — let&apos;s talk about your next steps.
+              </div>
+            </div>
+            <button type="button" className="pill-btn-primary" onClick={() => onSheet({ kind: "message" })}>
+              Contact Agent
+            </button>
+          </div>
           <div className="card card-pad">
             <div className="val-label">Edit saved numbers</div>
             <label className="input-label">Estimated value</label>
@@ -699,6 +946,10 @@ function ValueTab({
               Mortgage balance
             </label>
             <input className="login-input" value={editBalance} onChange={(e) => setEditBalance(e.target.value)} />
+            <label className="input-label" style={{ marginTop: 8 }}>
+              Interest rate
+            </label>
+            <input className="login-input" value={editRate} onChange={(e) => setEditRate(e.target.value)} />
             <button
               type="button"
               className="login-btn"
@@ -708,6 +959,7 @@ function ValueTab({
                   estimated_value: Number(editValue),
                   purchase_price: Number(editPurchase),
                   mortgage_balance: Number(editBalance),
+                  interest_rate: Number(editRate),
                 });
                 await onSave();
               }}
@@ -776,14 +1028,27 @@ function ValueTab({
                 </div>
               </div>
             </div>
-            <p style={{ fontSize: 12, color: rate < market ? "#3B6D11" : "#993C1D", marginTop: 8 }}>
-              {rate < market
-                ? "Your current rate is below the market average. No refinance action needed right now."
-                : "Market rates moved. Ask your lender for a quote."}
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+              {refiBand === "opportunity" ? (
+                <span style={{ fontSize: 10, fontWeight: 700, background: "#EAF3DE", color: "#3B6D11", padding: "2px 8px", borderRadius: 20 }}>✓ Refi opportunity</span>
+              ) : refiBand === "close" ? (
+                <span style={{ fontSize: 10, fontWeight: 600, background: "#FFF9F0", color: "#854F0B", padding: "2px 8px", borderRadius: 20 }}>Close to market</span>
+              ) : (
+                <span style={{ fontSize: 10, fontWeight: 600, background: "#EDE9E2", color: "#8C8478", padding: "2px 8px", borderRadius: 20 }}>No action needed</span>
+              )}
+            </div>
+            <p style={{ fontSize: 12, color: refiBand === "opportunity" ? "#3B6D11" : refiBand === "close" ? "#854F0B" : "#3B6D11", marginTop: 8 }}>
+              {refiBand === "opportunity"
+                ? `Your rate is ${rateDelta.toFixed(2)}% above the market average. Refinancing could save about ${money(monthlySave)}/month (${money(monthlySave * 12)}/year).`
+                : refiBand === "close"
+                  ? "Your rate is within 0.5% of the market. Worth monitoring, but no immediate action needed."
+                  : "Your current rate is below the market average. Great rate locked in — no refinance action needed right now."}
             </p>
-            <button type="button" className="login-btn" onClick={() => onSheet({ kind: "refi" })}>
-              Request a rate quote from {lenderName.split(" ")[0]} ›
-            </button>
+            {refiBand === "opportunity" ? (
+              <button type="button" className="login-btn" onClick={() => onSheet({ kind: "refi" })}>
+                Request a rate quote from {lenderName.split(" ")[0]} ›
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -864,11 +1129,16 @@ function PartnersTab({
   const [active, setActive] = useState<Partner | null>(null);
   const [adding, setAdding] = useState(false);
   const [quote, setQuote] = useState(false);
+  const [messageOpen, setMessageOpen] = useState(false);
+  const [partnerMessage, setPartnerMessage] = useState("");
+  const [partnerSent, setPartnerSent] = useState(false);
   const filtered = partners.filter((partner) => {
     const matchesCat = cat === "All" || partner.category === cat;
     const matchesQuery = partner.name.toLowerCase().includes(query.toLowerCase());
     return matchesCat && matchesQuery;
   });
+  const mine = filtered.filter((partner) => partner.addedByMe);
+  const recommended = filtered.filter((partner) => !partner.addedByMe);
 
   if (active) {
     return (
@@ -879,19 +1149,29 @@ function PartnersTab({
           </button>
           <div style={{ color: "#fff", fontSize: 16, fontWeight: 600, marginTop: 8 }}>{active.name}</div>
           <div style={{ color: "rgba(255,255,255,.6)", fontSize: 12 }}>
-            {active.rating ? `★ ${active.rating} · ${active.reviews} reviews` : active.meta}
+            {active.rating ? `${"★".repeat(Math.round(active.rating))} ${active.rating} · ${active.reviews} reviews` : active.meta}
           </div>
         </div>
         {active.discount ? (
           <div className="discount-card" style={{ marginTop: 8 }}>
             <div className="discount-title">{active.discount} partner discount</div>
+            <div style={{ fontSize: 11, color: "#3B6D11", opacity: 0.8, marginTop: 2 }}>Say &quot;Toft&quot; when booking</div>
           </div>
-        ) : null}
+        ) : (
+          <div className="discount-card" style={{ marginTop: 8 }}>
+            <div style={{ fontSize: 11, color: "#3B6D11" }}>Say &quot;Toft&quot; when booking</div>
+          </div>
+        )}
         <div className="action-row">
           <a className="action-btn" href={`tel:${active.phone}`}>
             Call
           </a>
-          <button type="button" className="action-btn" onClick={() => setQuote(true)}>
+          {active.website ? (
+            <a className="action-btn" href={active.website.startsWith("http") ? active.website : `https://${active.website}`} target="_blank" rel="noreferrer">
+              Website
+            </a>
+          ) : null}
+          <button type="button" className="action-btn" onClick={() => setMessageOpen(true)}>
             Message
           </button>
           <button type="button" className="action-btn" onClick={() => setQuote(true)}>
@@ -906,6 +1186,22 @@ function PartnersTab({
           <div className="endorse-card">
             <div className="endorse-text">&ldquo;{active.endorsement}&rdquo;</div>
           </div>
+        ) : null}
+        {messageOpen ? (
+          <Sheet title={`Message ${active.name}`} onClose={() => setMessageOpen(false)}>
+            <textarea className="caf-textarea" value={partnerMessage} onChange={(e) => setPartnerMessage(e.target.value)} placeholder="Write a message" />
+            <button
+              type="button"
+              className="login-btn"
+              onClick={async () => {
+                if (!partnerMessage.trim()) return;
+                await requestPartnerQuote({ homeId, partnerName: active.name, message: partnerMessage });
+                setPartnerSent(true);
+              }}
+            >
+              {partnerSent ? "Sent" : "Send"}
+            </button>
+          </Sheet>
         ) : null}
         {quote ? (
           <Sheet title={`Request quote · ${active.name}`} onClose={() => setQuote(false)}>
@@ -937,13 +1233,36 @@ function PartnersTab({
           </button>
         ))}
       </div>
+      {mine.length ? (
+        <>
+          <div className="sl">My partners (Added by me)</div>
+          <div className="pcard">
+            {mine.map((partner) => (
+              <button key={partner.id} type="button" className="prow" onClick={() => setActive(partner)} style={{ width: "100%", background: "transparent", border: "none", textAlign: "left" }}>
+                <div className="pavatar">{partner.initials}</div>
+                <div className="pinfo">
+                  <div className="pname">{partner.name}</div>
+                  <div className="pmeta">{partner.meta}</div>
+                  {partner.rating ? <div className="pstars">{"★".repeat(Math.round(partner.rating))} {partner.rating}</div> : null}
+                </div>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+      <div className="sl">Recommended pros</div>
       <div className="pcard">
-        {filtered.map((partner) => (
+        {recommended.map((partner) => (
           <button key={partner.id} type="button" className="prow" onClick={() => setActive(partner)} style={{ width: "100%", background: "transparent", border: "none", textAlign: "left" }}>
             <div className="pavatar">{partner.initials}</div>
             <div className="pinfo">
               <div className="pname">{partner.name}</div>
               <div className="pmeta">{partner.meta}</div>
+              {partner.rating ? (
+                <div className="pstars">
+                  {"★".repeat(Math.round(partner.rating))} <span style={{ color: "#8C8478" }}>{partner.rating} ({partner.reviews})</span>
+                </div>
+              ) : null}
             </div>
             {partner.discount ? <span className="disc-badge">{partner.discount}</span> : null}
           </button>
@@ -983,8 +1302,20 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function MessageSheet({ name, onClose }: { name: string; onClose: () => void }) {
-  const [text, setText] = useState("");
+function MessageSheet({
+  name,
+  kind = "agent",
+  defaultText = "",
+  onClose,
+  onSent,
+}: {
+  name: string;
+  kind?: "agent" | "lender" | "strategize" | "refi";
+  defaultText?: string;
+  onClose: () => void;
+  onSent?: () => Promise<void>;
+}) {
+  const [text, setText] = useState(defaultText);
   const [sent, setSent] = useState(false);
   return (
     <Sheet title={`Message ${name}`} onClose={onClose}>
@@ -992,8 +1323,11 @@ function MessageSheet({ name, onClose }: { name: string; onClose: () => void }) 
       <button
         type="button"
         className="login-btn"
-        onClick={() => {
+        onClick={async () => {
+          if (!text.trim()) return;
+          await sendAgentMessage(text, kind);
           setSent(true);
+          await onSent?.();
         }}
       >
         {sent ? "Sent" : "Send"}
@@ -1091,8 +1425,25 @@ function AddApplianceForm({ homeId, onClose, onSaved }: { homeId: string; onClos
   const [name, setName] = useState("");
   const [category, setCategory] = useState("Appliances");
   const [brand, setBrand] = useState("");
+  const [model, setModel] = useState("");
+  const [serial, setSerial] = useState("");
+  const [year, setYear] = useState("");
+  const [notes, setNotes] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [taskName, setTaskName] = useState("");
+  const [freq, setFreq] = useState("365");
+  const [customDays, setCustomDays] = useState("45");
+  const [start, setStart] = useState(todayISO());
+  const [remind, setRemind] = useState("7");
+  const [diy, setDiy] = useState<"DIY" | "Pro">("DIY");
+  const [lastServiced, setLastServiced] = useState("");
+  const [serviceNotes, setServiceNotes] = useState("");
+  const [warranty, setWarranty] = useState("");
+  const days = freq === "custom" ? Number(customDays) || 0 : Number(freq);
+  const nextDue = calcNextDue(start, days);
   return (
     <Sheet title="Add custom appliance" onClose={onClose}>
+      <PhotoSlots photos={photos} onChange={setPhotos} name={name || "Appliance"} />
       <input className="login-input" placeholder="Appliance name" value={name} onChange={(e) => setName(e.target.value)} />
       <select className="login-input" style={{ marginTop: 8 }} value={category} onChange={(e) => setCategory(e.target.value)}>
         {APPLIANCE_CATEGORIES.map((item) => (
@@ -1100,21 +1451,75 @@ function AddApplianceForm({ homeId, onClose, onSaved }: { homeId: string; onClos
         ))}
       </select>
       <input className="login-input" style={{ marginTop: 8 }} placeholder="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} />
+      <input className="login-input" style={{ marginTop: 8 }} placeholder="Model #" value={model} onChange={(e) => setModel(e.target.value)} />
+      <input className="login-input" style={{ marginTop: 8 }} placeholder="Serial #" value={serial} onChange={(e) => setSerial(e.target.value)} />
+      <input className="login-input" style={{ marginTop: 8 }} placeholder="Year installed" value={year} onChange={(e) => setYear(e.target.value)} />
+      <textarea className="caf-textarea" style={{ marginTop: 8 }} placeholder="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+      <input className="login-input" style={{ marginTop: 8 }} placeholder="Maintenance task name" value={taskName} onChange={(e) => setTaskName(e.target.value)} />
+      <select className="login-input" style={{ marginTop: 8 }} value={freq} onChange={(e) => setFreq(e.target.value)}>
+        {FREQUENCY_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {freq === "custom" ? (
+        <input className="login-input" style={{ marginTop: 8 }} type="number" min={1} value={customDays} onChange={(e) => setCustomDays(e.target.value)} />
+      ) : null}
+      <input className="login-input" style={{ marginTop: 8 }} type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+      <div style={{ fontSize: 12, color: "#3B6D11", marginTop: 6 }}>{nextDue ? `Next reminder: ${formatDisplayDate(nextDue)}` : "Set a start date"}</div>
+      <select className="login-input" style={{ marginTop: 8 }} value={remind} onChange={(e) => setRemind(e.target.value)}>
+        {REMINDER_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <button type="button" className={`slog-type-btn ${diy === "DIY" ? "sel" : ""}`} onClick={() => setDiy("DIY")}>
+          DIY
+        </button>
+        <button type="button" className={`slog-type-btn ${diy === "Pro" ? "sel" : ""}`} onClick={() => setDiy("Pro")}>
+          Pro
+        </button>
+      </div>
+      <input className="login-input" style={{ marginTop: 8 }} type="date" value={lastServiced} onChange={(e) => setLastServiced(e.target.value)} />
+      <textarea className="caf-textarea" style={{ marginTop: 8 }} placeholder="Service notes" value={serviceNotes} onChange={(e) => setServiceNotes(e.target.value)} />
+      <label className="input-label" style={{ marginTop: 8 }}>
+        Warranty expiry
+      </label>
+      <input className="login-input" type="date" value={warranty} onChange={(e) => setWarranty(e.target.value)} />
       <button
         type="button"
         className="login-btn"
         onClick={async () => {
-          await addAppliance({
+          if (!name.trim()) return;
+          const appliance = await addAppliance({
             home_id: homeId,
             name,
             category,
-            brand,
-            model: null,
-            serial_number: null,
-            purchase_date: null,
-            warranty_expiry: null,
-            notes: null,
+            brand: brand || null,
+            model: model || null,
+            serial_number: serial || null,
+            purchase_date: start || null,
+            warranty_expiry: warranty || null,
+            notes: notes || null,
+            photos,
+            year_installed: year ? Number(year) : null,
+            last_serviced: lastServiced || null,
+            service_notes: serviceNotes || null,
           });
+          if (taskName.trim()) {
+            await addCustomTask({
+              homeId,
+              systemId: appliance.id,
+              title: taskName.trim(),
+              description: "",
+              dueDate: nextDue ?? start,
+              frequency: frequencyLabel(days, freq === "custom"),
+              season: currentSeason(),
+            });
+          }
           await onSaved();
           onClose();
         }}
@@ -1142,7 +1547,11 @@ function AddPartnerForm({
       }}
     >
       <input className="login-input" placeholder="Business name" value={name} onChange={(e) => setName(e.target.value)} required />
-      <input className="login-input" style={{ marginTop: 8 }} placeholder="Category" value={category} onChange={(e) => setCategory(e.target.value)} />
+      <select className="login-input" style={{ marginTop: 8 }} value={category} onChange={(e) => setCategory(e.target.value)}>
+        {PARTNER_FORM_CATEGORIES.map((item) => (
+          <option key={item}>{item}</option>
+        ))}
+      </select>
       <input className="login-input" style={{ marginTop: 8 }} placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
       <textarea className="caf-textarea" style={{ marginTop: 8 }} placeholder="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
       <button type="submit" className="login-btn">

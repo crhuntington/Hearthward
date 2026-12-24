@@ -314,3 +314,61 @@ button {
 .login-btn {
   min-height: 44px;
 }
+
+.app-frame-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #22303e;
+  color: #fff;
+}
+
+.app-frame-header button {
+  font-size: 11px;
+  color: #c4694a;
+  background: rgba(196, 105, 74, 0.15);
+  border: 0.5px solid rgba(196, 105, 74, 0.3);
+  border-radius: 6px;
+  padding: 3px 8px;
+  min-height: 32px;
+  font-weight: 500;
+}
+
+.tour-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(20, 27, 34, 0.55);
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  padding: 14px 14px 88px;
+}
+
+.tour-card {
+  width: 100%;
+  background: #fff;
+  border-radius: 16px;
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+}
+
+.tour-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.tour-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e4ded4;
+  display: block;
+}
+
+.tour-dots i.on {
+  background: #c4694a;
+}

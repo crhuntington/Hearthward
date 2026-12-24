@@ -32,6 +32,12 @@ export function formatDisplayDate(value: string | null | undefined): string {
   });
 }
 
+export function formatDisplayDateTime(value: string | null | undefined): string {
+  if (!value) return "No date";
+  const date = value.includes("T") ? new Date(value) : parseISODate(value);
+  return `${date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} at ${date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+}
+
 export function greetingForHour(hour = new Date().getHours()): string {
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
@@ -71,12 +77,29 @@ export function withComputedStatus(task: MaintenanceTask, now = new Date()): Mai
 export function daysFromFrequency(frequency: string | null | undefined): number | null {
   if (!frequency) return null;
   const value = frequency.toLowerCase();
-  if (value.includes("30") || value.includes("month")) return 30;
+  if (value.includes("30") || (value.includes("month") && !value.includes("6"))) return 30;
   if (value.includes("60")) return 60;
   if (value.includes("90") || value.includes("quarter")) return 90;
-  if (value.includes("6 month") || value.includes("twice") || value.includes("180")) return 182;
+  if (value.includes("6 month") || value.includes("twice") || value.includes("180") || value.includes("182")) return 182;
   if (value.includes("year") || value.includes("annual") || value.includes("365")) return 365;
   const match = value.match(/(\d+)\s*day/);
   if (match) return Number(match[1]);
   return null;
+}
+
+export function calcNextDue(startDate: string | null | undefined, frequencyDays: number | null | undefined): string | null {
+  if (!startDate || !frequencyDays || frequencyDays <= 0) return null;
+  return addDays(frequencyDays, parseISODate(startDate));
+}
+
+export function homeAgeInsight(yearBuilt: number | null | undefined): string | null {
+  if (!yearBuilt || yearBuilt < 1800) return null;
+  const age = new Date().getFullYear() - yearBuilt;
+  if (age >= 25) {
+    return `A ${yearBuilt} home usually has original windows and an aging water heater. We'll factor its age into your schedule.`;
+  }
+  if (age >= 12) {
+    return `A ${yearBuilt} home is entering the years when roofs, HVAC, and water heaters often need closer attention.`;
+  }
+  return `A ${yearBuilt} home is still relatively new. We'll keep the schedule light and focused on seasonal care.`;
 }

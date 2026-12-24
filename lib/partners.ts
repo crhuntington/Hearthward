@@ -75,3 +75,18 @@ export const TRUSTED_PARTNERS: Partner[] = [
 ];
 
 export const PARTNER_CATEGORIES = ["All", "HVAC", "Plumber", "Electric", "Roofer", "Landscaper"] as const;
+
+export const PARTNER_FORM_CATEGORIES = [
+  "HVAC",
+  "Plumbing",
+  "Electrical",
+  "Roofing",
+  "Landscaping",
+  "Handyman",
+  "Pest Control",
+  "Cleaning",
+  "Painting",
+  "Appliances",
+  "Inspection",
+  "Other",
+] as const;

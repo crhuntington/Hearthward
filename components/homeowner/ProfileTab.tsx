@@ -8,17 +8,20 @@ import {
   addDocument,
   addProperty,
   cancelMemberInvite,
+  deleteDocument,
   inviteMember,
+  isValidConnectCode,
   removeMember,
   requestRefinanceQuote,
   resendMemberInvite,
   setAgentConnected,
   setLenderConnected,
+  setPreviewMember,
   switchActiveProperty,
   updateHome,
   updateMember,
 } from "@/lib/data";
-import { initials, money, pct } from "@/lib/money";
+import { initials, money, monthlyPayment, pct } from "@/lib/money";
 import type {
   ConnectedLender,
   DemoRole,
@@ -633,8 +636,8 @@ function AgentCard({ bundle, onOpen, onReload }: { bundle: HomeownerBundle; onOp
           inviteOpen={inviteOpen}
           onToggleInvite={() => setInviteOpen((value) => !value)}
           inviteMessage="Hey! I'm using Toft to manage my home — it tracks maintenance, home value, and equity. If you join as a Pro agent my subscription is free and you get me as a connected client. Here's the link: toft.com/agents"
-          onConnect={async () => {
-            await setAgentConnected(true, toftId);
+          onConnect={async (code) => {
+            await setAgentConnected(true, code || toftId);
             await onReload();
           }}
         />
@@ -693,8 +696,8 @@ function LenderCard({ bundle, onOpen, onReload }: { bundle: HomeownerBundle; onO
           inviteOpen={inviteOpen}
           onToggleInvite={() => setInviteOpen((value) => !value)}
           inviteMessage="Hey! I'm using Toft to track my home equity and mortgage. If you join as a Pro lender you'll get auto-fill refinance inquiries from me and other clients. Here's the link: toft.com/lenders"
-          onConnect={async () => {
-            await setLenderConnected(true, toftId);
+          onConnect={async (code) => {
+            await setLenderConnected(true, code || toftId);
             await onReload();
           }}
         />
@@ -721,7 +724,7 @@ function ConnectCard({
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
-  onConnect: () => Promise<void>;
+  onConnect: (code?: string) => Promise<void>;
   inviteLabel: string;
   inviteOpen: boolean;
   onToggleInvite: () => void;
@@ -729,6 +732,8 @@ function ConnectCard({
   freeBadge?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   return (
     <div className="connect-card">
       <div className="connect-card-inner">
@@ -737,13 +742,37 @@ function ConnectCard({
         <div className="connect-card-sub">{subtitle}</div>
         <div className="connect-id-row">
           <input className="connect-id-input" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
-          <button type="button" className="connect-id-btn" onClick={() => void onConnect()}>
+          <button
+            type="button"
+            className="connect-id-btn"
+            onClick={() => {
+              const kind = placeholder.toLowerCase().includes("lender") ? "lender" : "agent";
+              if (!isValidConnectCode(value, kind)) {
+                setScanError(kind === "agent" ? "Enter a valid agent code like HW-AGT-4821." : "Enter a valid lender code like HW-LND-7392.");
+                return;
+              }
+              setScanError(null);
+              void onConnect(value);
+            }}
+          >
             Connect
           </button>
         </div>
-        <button type="button" className="connect-qr-btn" onClick={() => void onConnect()}>
+        {scanError ? <p style={{ color: "#993C1D", fontSize: 12, marginTop: 6 }}>{scanError}</p> : null}
+        <button type="button" className="connect-qr-btn" onClick={() => setScanOpen(true)}>
           Scan QR code
         </button>
+        {scanOpen ? (
+          <ScanCodeSheet
+            kind={placeholder.toLowerCase().includes("lender") ? "lender" : "agent"}
+            onClose={() => setScanOpen(false)}
+            onValid={async (code) => {
+              onChange(code);
+              setScanOpen(false);
+              await onConnect(code);
+            }}
+          />
+        ) : null}
         <div className="connect-divider">
           <div className="connect-divider-line" />
           <div className="connect-divider-text">Not on Toft yet?</div>
@@ -833,11 +862,35 @@ function DocumentVault({
         <div className={`section-body ${open ? "open" : ""}`} style={{ padding: 0 }}>
           {rows.map((doc) => (
             <div key={doc.id} className="doc-row">
-              <span className="pdf-badge">PDF</span>
+              <span className="pdf-badge">{doc.mime_type?.startsWith("image/") ? "IMG" : "PDF"}</span>
               <button type="button" className="doc-info" onClick={() => doc.file_name && onOpen(doc)} style={{ background: "none", border: "none", textAlign: "left" }}>
                 <div className="doc-name">{doc.name}</div>
                 <div className="doc-meta">{doc.file_size ? `${doc.file_size} · ${doc.notes ?? ""}` : doc.notes || "Not uploaded yet"}</div>
               </button>
+              {doc.file_name ? (
+                <button
+                  type="button"
+                  className="doc-btn"
+                  title="Download"
+                  onClick={() => downloadDocument(doc)}
+                >
+                  ↓
+                </button>
+              ) : null}
+              {doc.file_name && !doc.id.startsWith("missing-") ? (
+                <button
+                  type="button"
+                  className="doc-btn"
+                  title="Delete"
+                  onClick={async () => {
+                    if (!confirm(`Delete ${doc.name}?`)) return;
+                    await deleteDocument(doc.id);
+                    await onReload();
+                  }}
+                >
+                  ×
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="doc-btn"
@@ -885,8 +938,10 @@ function DocumentVault({
 }
 
 function UploadDocModal({ homeId, onClose, onSaved }: { homeId: string; onClose: () => void; onSaved: () => Promise<void> }) {
-  const [name, setName] = useState("Warranty");
+  const [name, setName] = useState("Other document");
   const [fileName, setFileName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
   return (
     <div className="sheet-overlay" onClick={onClose}>
       <div className="sheet-card" onClick={(event) => event.stopPropagation()}>
@@ -906,13 +961,31 @@ function UploadDocModal({ homeId, onClose, onSaved }: { homeId: string; onClose:
             className="login-input"
             type="file"
             accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-            onChange={(e) => setFileName(e.target.files?.[0]?.name ?? "")}
+            onChange={(e) => {
+              const next = e.target.files?.[0] ?? null;
+              setFile(next);
+              setFileName(next?.name ?? "");
+            }}
           />
+          {error ? <p style={{ color: "#993C1D", fontSize: 12 }}>{error}</p> : null}
           <button
             type="button"
             className="login-btn"
             onClick={async () => {
-              await addDocument({ homeId, name, fileName: fileName || `${name}.pdf`, category: name === "Warranty" ? "Warranty" : "Other" });
+              if (file && file.size > 5 * 1024 * 1024) {
+                setError("Files must be 5 MB or smaller.");
+                return;
+              }
+              const fileData = file ? await readFileAsDataUrl(file) : null;
+              await addDocument({
+                homeId,
+                name,
+                fileName: fileName || `${name}.pdf`,
+                fileSize: file ? `${Math.max(1, Math.round(file.size / 1024))} KB` : "Uploaded",
+                mimeType: file?.type || "application/pdf",
+                category: name === "Warranty" ? "Warranty" : "Other",
+                fileData,
+              });
               await onSaved();
             }}
           >
@@ -946,10 +1019,18 @@ function PdfDrawer({ doc, home, onClose }: { doc: HomeDocument; home: Home | nul
             type="button"
             className="pdf-viewer-btn"
             onClick={async () => {
-              if (navigator.share) await navigator.share({ title: doc.name, text: `${doc.name} for ${home?.address ?? "my home"}` });
+              if (navigator.share) {
+                try {
+                  await navigator.share({ title: doc.name, text: `${doc.name} for ${home?.address ?? "my home"}` });
+                  return;
+                } catch {
+                  // Fall through to download when share is cancelled or unavailable.
+                }
+              }
+              downloadDocument(doc);
             }}
           >
-            Share
+            Save / Share
           </button>
         </div>
       </div>
@@ -964,9 +1045,7 @@ function PdfDrawer({ doc, home, onClose }: { doc: HomeDocument; home: Home | nul
             </div>
             <div className="pdf-page-num">Page 1 of 1</div>
           </div>
-          <p style={{ fontSize: 12, color: "#3D4B5C", lineHeight: 1.6 }}>
-            {doc.name} preview. {doc.notes || "Inspection notes, coverage details, and closing figures appear here."}
-          </p>
+          <DocumentPreview doc={doc} />
         </div>
       </div>
     </div>
@@ -1238,6 +1317,22 @@ function MemberEditor({
         <ToggleRow label="Agent tips & posts" sub="Forward market updates from your agent" checked={draft.notify_agent} onChange={(notify_agent) => setDraft({ ...draft, notify_agent })} />
         <ToggleRow label="Equity alerts" sub="Notify when home value changes significantly" checked={draft.notify_equity} onChange={(notify_equity) => setDraft({ ...draft, notify_equity })} />
       </div>
+      {member.status === "joined" ? (
+        <div style={{ margin: "10px 14px 0" }}>
+          <button
+            type="button"
+            className="login-btn"
+            onClick={async () => {
+              await updateMember(member.id, draft);
+              await setPreviewMember(member.id);
+              await onReload();
+              onBack();
+            }}
+          >
+            Preview as member
+          </button>
+        </div>
+      ) : null}
       <div style={{ margin: "10px 14px 20px", display: "flex", gap: 8 }}>
         <button
           type="button"
@@ -1341,6 +1436,9 @@ function AgentProfileView({ agent, onBack }: { agent: HomeownerBundle["agent"]; 
         <a className="pill-btn" href={`mailto:${agent?.email ?? "james@monroerealty.com"}`}>
           Email
         </a>
+        <a className="pill-btn" href="https://monroerealty.com" target="_blank" rel="noreferrer">
+          Website
+        </a>
       </div>
       <div className="sl">Toft agent ID</div>
       <div className="card card-pad">
@@ -1394,13 +1492,25 @@ function LenderProfileView({ lender, home, onBack }: { lender: ConnectedLender |
           <span className="info-label">NMLS #</span>
           <span className="info-val">{lender?.nmls ?? "204817"}</span>
         </div>
+        <div className="info-row">
+          <span className="info-label">Website</span>
+          <span className="info-val" style={{ color: "#C4694A" }}>
+            {lender?.website ?? "firstnational.com"}
+          </span>
+        </div>
       </div>
       <div style={{ display: "flex", gap: 8, margin: "0 14px 10px" }}>
         <a className="pill-btn" href={`tel:${lender?.phone ?? "8015550294"}`}>
           Call
         </a>
+        <a className="pill-btn" href={`sms:${lender?.phone ?? "8015550294"}`}>
+          Text
+        </a>
         <a className="pill-btn" href={`mailto:${lender?.email ?? "rachel@firstnational.com"}`}>
           Email
+        </a>
+        <a className="pill-btn" href={`https://${lender?.website ?? "firstnational.com"}`} target="_blank" rel="noreferrer">
+          Website
         </a>
       </div>
       <div className="sl">Current loan</div>
@@ -1415,7 +1525,7 @@ function LenderProfileView({ lender, home, onBack }: { lender: ConnectedLender |
         </div>
         <div className="info-row">
           <span className="info-label">Monthly</span>
-          <span className="info-val">{money(home?.monthly_payment ?? 1584)}/mo</span>
+          <span className="info-val">{money(monthlyPayment(home?.mortgage_balance ?? 300000, home?.interest_rate ?? 4.875, home?.loan_term_years ?? 30))}/mo</span>
         </div>
         <div className="info-row">
           <span className="info-label">Balance</span>
@@ -1424,4 +1534,108 @@ function LenderProfileView({ lender, home, onBack }: { lender: ConnectedLender |
       </div>
     </div>
   );
+}
+
+function ScanCodeSheet({
+  kind,
+  onClose,
+  onValid,
+}: {
+  kind: "agent" | "lender";
+  onClose: () => void;
+  onValid: (code: string) => Promise<void>;
+}) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <div className="sheet-card" onClick={(event) => event.stopPropagation()}>
+        <div className="custom-app-header">
+          <div style={{ color: "#fff", fontWeight: 700 }}>Scan or enter code</div>
+          <button type="button" className="custom-app-close" onClick={onClose}>
+            ×
+          </button>
+        </div>
+        <div style={{ padding: 16 }}>
+          <div style={{ background: "#22303E", color: "#fff", borderRadius: 12, padding: 18, textAlign: "center", marginBottom: 12 }}>
+            Camera preview
+            <div style={{ fontSize: 12, opacity: 0.7, marginTop: 6 }}>Point at a Toft QR code, or type the ID below.</div>
+          </div>
+          <input
+            className="login-input"
+            placeholder={kind === "agent" ? "HW-AGT-4821" : "HW-LND-7392"}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          {error ? <p style={{ color: "#993C1D", fontSize: 12 }}>{error}</p> : null}
+          <button
+            type="button"
+            className="login-btn"
+            onClick={async () => {
+              if (!isValidConnectCode(code, kind)) {
+                setError(kind === "agent" ? "That is not a valid agent code. Use HW-AGT-…" : "That is not a valid lender code. Use HW-LND-…");
+                return;
+              }
+              await onValid(code.trim().toUpperCase());
+            }}
+          >
+            Connect with this code
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DocumentPreview({ doc }: { doc: HomeDocument }) {
+  if (doc.file_data?.startsWith("data:image/")) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={doc.file_data} alt={doc.name} style={{ width: "100%", borderRadius: 8 }} />
+    );
+  }
+  if (doc.file_data?.startsWith("data:application/pdf") || doc.mime_type === "application/pdf") {
+    if (doc.file_data) {
+      return <iframe title={doc.name} src={doc.file_data} style={{ width: "100%", height: 360, border: "none" }} />;
+    }
+  }
+  if (doc.file_data?.startsWith("data:text/") || doc.mime_type?.startsWith("text/")) {
+    const text = doc.file_data ? decodeDataUrl(doc.file_data) : doc.notes || "";
+    return <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, color: "#3D4B5C" }}>{text}</pre>;
+  }
+  return (
+    <p style={{ fontSize: 12, color: "#3D4B5C", lineHeight: 1.6 }}>
+      {doc.file_data ? `${doc.file_name ?? doc.name} is ready to download.` : `${doc.name} preview. ${doc.notes || "Upload a file to see the real document here."}`}
+    </p>
+  );
+}
+
+function downloadDocument(doc: HomeDocument) {
+  const link = document.createElement("a");
+  if (doc.file_data) {
+    link.href = doc.file_data;
+  } else {
+    const blob = new Blob([`${doc.name}\n${doc.notes ?? ""}`], { type: "text/plain" });
+    link.href = URL.createObjectURL(blob);
+  }
+  link.download = doc.file_name || `${doc.name}.pdf`;
+  link.click();
+}
+
+function readFileAsDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+function decodeDataUrl(value: string) {
+  try {
+    const payload = value.split(",")[1] ?? "";
+    return atob(payload);
+  } catch {
+    return value;
+  }
 }

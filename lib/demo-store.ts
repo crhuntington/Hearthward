@@ -1,5 +1,5 @@
 import { HOME_SYSTEMS, templatesForSystems } from "@/lib/catalog";
-import { addDays, withComputedStatus } from "@/lib/dates";
+import { addDays, daysFromFrequency, withComputedStatus } from "@/lib/dates";
 import { createId, createInviteToken } from "@/lib/ids";
 import { TRUSTED_PARTNERS } from "@/lib/partners";
 import type {
@@ -22,7 +22,7 @@ import type {
 } from "@/lib/types";
 import { defaultsForRole } from "@/lib/access";
 
-const STORAGE_KEY = "toft.demo.state";
+const STORAGE_KEY = "toft.demo.state.v4";
 const SESSION_KEY = "toft.demo.session";
 const INVITE_KEY = "toft.pendingInvite";
 
@@ -253,6 +253,7 @@ function seedHomeowner(): DemoState {
       completed_at: addDays(-18) + "T15:00:00.000Z",
       completed_notes: "Used a MERV-11 filter from the garage shelf.",
       completed_cost: 28,
+      completed_by: "Sarah Chen",
       created_at: nowISO(),
     }),
   );
@@ -363,7 +364,18 @@ function seedHomeowner(): DemoState {
     agent,
     partners: TRUSTED_PARTNERS,
     posts: DEFAULT_POSTS,
-    messages: seedMessages(),
+    messages: [
+      {
+        id: "msg-agent",
+        name: "James Monroe",
+        initials: "JM",
+        preview: "Welcome to Toft — message me anytime.",
+        type: "agent",
+        unread: false,
+        messages: [{ from: "them", body: "Welcome to Toft. Message me anytime about the house, value, or next steps.", at: "2 days ago" }],
+      },
+      ...seedMessages(),
+    ],
     broadcasts: seedBroadcasts(),
     inquiries: [],
     members,
@@ -373,6 +385,25 @@ function seedHomeowner(): DemoState {
     lender,
     agentConnected: true,
     lenderConnected: true,
+    historyEvents: [
+      {
+        id: "hist-1",
+        home_id: home.id,
+        task_id: "task-history-1",
+        title: "Furnace filter replaced",
+        action: "completed",
+        who: "Sarah Chen",
+        notes: "Used a MERV-11 filter from the garage shelf.",
+        cost: 28,
+        created_at: addDays(-18) + "T15:00:00.000Z",
+      },
+    ],
+    previewMemberId: null,
+    householdCode: null,
+    marketRate: 6.45,
+    marketRatePrev: 6.53,
+    marketRateAsOf: nowISO(),
+    skippedOnboarding: [],
   };
 }
 
@@ -417,6 +448,11 @@ function seedTasks(
       completed_at: null,
       completed_notes: null,
       completed_cost: null,
+      frequency_days: template.frequencyDays ?? daysFromFrequency(template.frequency),
+      reminder_lead_days: template.reminderLeadDays ?? 7,
+      start_date: addDays(template.dueInDays - (template.frequencyDays ?? 30)),
+      diy_or_pro: template.diyOrPro ?? "DIY",
+      enabled: true,
       created_at: nowISO(),
     });
   });
@@ -547,6 +583,13 @@ function seedAgent(): DemoState {
     lender: null,
     agentConnected: false,
     lenderConnected: false,
+    historyEvents: [],
+    previewMemberId: null,
+    householdCode: null,
+    marketRate: 6.45,
+    marketRatePrev: 6.53,
+    marketRateAsOf: nowISO(),
+    skippedOnboarding: [],
   };
 }
 
@@ -606,11 +649,26 @@ export function getDemoRole(): DemoRole | null {
   return null;
 }
 
-export function startDemoSession(role: DemoRole) {
+export function startDemoSession(role: DemoRole, options?: { onboarding?: boolean; fullName?: string; email?: string }) {
   window.localStorage.setItem(SESSION_KEY, role);
   const existing = readRaw();
-  if (!existing || existing.role !== role) {
-    writeState(seedFor(role));
+  if (!existing || existing.role !== role || options?.onboarding) {
+    const seeded = seedFor(role);
+    writeState(
+      options?.onboarding
+        ? {
+            ...seeded,
+            profile: {
+              ...seeded.profile,
+              full_name: options.fullName || seeded.profile.full_name,
+              email: options.email || seeded.profile.email,
+              onboarding_completed: false,
+              onboarding_tour_done: false,
+              checklist_dismissed: false,
+            },
+          }
+        : seeded,
+    );
   }
 }
 
@@ -693,6 +751,13 @@ function hydrate(state: DemoState): DemoState {
     agentConnected: state.agentConnected ?? seeded.agentConnected,
     lenderConnected: state.lenderConnected ?? seeded.lenderConnected,
     tasks: (state.tasks?.length ? state.tasks : seeded.tasks).map((task) => withComputedStatus(task)),
+    historyEvents: state.historyEvents ?? seeded.historyEvents ?? [],
+    previewMemberId: state.previewMemberId ?? null,
+    householdCode: state.householdCode ?? null,
+    marketRate: state.marketRate ?? seeded.marketRate ?? 6.45,
+    marketRatePrev: state.marketRatePrev ?? seeded.marketRatePrev ?? 6.53,
+    marketRateAsOf: state.marketRateAsOf ?? seeded.marketRateAsOf ?? nowISO(),
+    skippedOnboarding: state.skippedOnboarding ?? [],
   };
 }
 

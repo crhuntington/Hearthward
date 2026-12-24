@@ -1,7 +1,16 @@
 import { defaultsForRole } from "@/lib/access";
-import { HOME_SYSTEMS, templatesForSystems } from "@/lib/catalog";
-import { addDays, daysFromFrequency, withComputedStatus } from "@/lib/dates";
-import { mutateFallback, readActiveHomeId, readFallback, writeActiveHomeId } from "@/lib/local-store";
+import { HOME_SYSTEMS, defaultTemplatesForSystem, frequencyLabel, templatesForSystems } from "@/lib/catalog";
+import { addDays, calcNextDue, daysFromFrequency, withComputedStatus } from "@/lib/dates";
+import {
+  mutateFallback,
+  readActiveHomeId,
+  readFallback,
+  readPendingHousehold,
+  readPreviewMemberId,
+  writeActiveHomeId,
+  writePendingHousehold,
+  writePreviewMemberId,
+} from "@/lib/local-store";
 import {
   clearDemoSession,
   getDemoRole,
@@ -44,6 +53,7 @@ import type {
   ServiceKind,
   ServiceLog,
   SharedAccessMember,
+  TaskHistoryEvent,
 } from "@/lib/types";
 
 export type SessionInfo = {
@@ -172,8 +182,8 @@ export async function getSessionInfo(): Promise<SessionInfo> {
   return { mode: "supabase", profile: fallback };
 }
 
-export function enterDemo(role: DemoRole) {
-  startDemoSession(role);
+export function enterDemo(role: DemoRole, options?: { onboarding?: boolean; fullName?: string; email?: string }) {
+  startDemoSession(role, options);
 }
 
 export function switchPortal(role: DemoRole) {
@@ -187,6 +197,7 @@ export function switchPortal(role: DemoRole) {
 export async function signOutEverywhere() {
   if (typeof window !== "undefined") {
     clearDemoSession();
+    writePreviewMemberId(null);
   }
   if (isSupabaseConfigured()) {
     const supabase = createClient();
@@ -194,11 +205,16 @@ export async function signOutEverywhere() {
   }
 }
 
-export async function signInWithPassword(email: string, password: string) {
+export async function signInWithPassword(email: string, password: string, role?: Role) {
   const supabase = requireSupabase();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
-  return getSessionInfo();
+  const session = await getSessionInfo();
+  if (role && session.profile && session.profile.role !== role) {
+    await updateProfile({ role });
+    return getSessionInfo();
+  }
+  return session;
 }
 
 export async function signUpWithPassword(input: {
@@ -265,6 +281,12 @@ export async function loadHomeownerBundle(): Promise<HomeownerBundle> {
       lender: demo.lenderConnected === false ? null : demo.lender,
       agentConnected: demo.agentConnected !== false && Boolean(demo.agent),
       lenderConnected: demo.lenderConnected !== false && Boolean(demo.lender),
+      messages: demo.messages ?? [],
+      historyEvents: (demo.historyEvents ?? []).filter((item) => !home || item.home_id === home.id),
+      previewMember: (demo.members ?? []).find((item) => item.id === (demo.previewMemberId || readPreviewMemberId())) ?? null,
+      marketRate: demo.marketRate ?? 6.45,
+      marketRatePrev: demo.marketRatePrev ?? 6.53,
+      marketRateAsOf: demo.marketRateAsOf ?? new Date().toISOString(),
     };
   }
 
@@ -313,6 +335,12 @@ export async function loadHomeownerBundle(): Promise<HomeownerBundle> {
       lender: null,
       agentConnected: false,
       lenderConnected: false,
+      messages: fallback.messages,
+      historyEvents: fallback.historyEvents,
+      previewMember: fallback.members.find((item) => item.id === readPreviewMemberId()) ?? null,
+      marketRate: fallback.marketRate,
+      marketRatePrev: fallback.marketRatePrev,
+      marketRateAsOf: fallback.marketRateAsOf,
     };
   }
 
@@ -371,8 +399,13 @@ export async function loadHomeownerBundle(): Promise<HomeownerBundle> {
       photos: system.photos ?? fallback.photos[system.id] ?? [],
       details: system.details ?? fallback.details[system.id] ?? {},
     })),
-    tasks: ((tasks ?? []) as MaintenanceTask[]).map((task) => withComputedStatus(task)),
-    appliances: (appliances ?? []) as Appliance[],
+    tasks: ((tasks ?? []) as MaintenanceTask[]).map((task) =>
+      withComputedStatus({ ...task, ...(fallback.taskExtras[task.id] ?? {}) }),
+    ),
+    appliances: ((appliances ?? []) as Appliance[]).map((item) => ({
+      ...item,
+      ...(fallback.applianceExtras[item.id] ?? {}),
+    })),
     agent: agentConnected ? ((agentResult.data as Profile | null) ?? null) : null,
     partners,
     posts: posts.length
@@ -387,7 +420,11 @@ export async function loadHomeownerBundle(): Promise<HomeownerBundle> {
     members: extras.members,
     documents: (extras.documents.filter((item) => item.home_id === home.id).length
       ? extras.documents.filter((item) => item.home_id === home.id)
-      : defaultDocuments(home.id)),
+      : defaultDocuments(home.id)
+    ).map((doc) => ({
+      ...doc,
+      file_data: doc.file_data ?? fallback.documents.find((item) => item.id === doc.id)?.file_data ?? null,
+    })),
     serviceLogs: extras.serviceLogs.filter((item) => item.home_id === home.id),
     inviteCode: home.invite_code || connection.inviteCode || DEFAULT_INVITE_CODE,
     lender: lenderConnected
@@ -399,6 +436,15 @@ export async function loadHomeownerBundle(): Promise<HomeownerBundle> {
       : null,
     agentConnected,
     lenderConnected,
+    messages: await loadHomeownerMessages(home.id, session.profile.id, fallback),
+    historyEvents: await loadHistoryEvents(home.id, fallback),
+    previewMember:
+      extras.members.find((item) => item.id === readPreviewMemberId()) ??
+      fallback.members.find((item) => item.id === readPreviewMemberId()) ??
+      null,
+    marketRate: fallback.marketRate,
+    marketRatePrev: fallback.marketRatePrev,
+    marketRateAsOf: fallback.marketRateAsOf,
   };
 }
 
@@ -475,6 +521,59 @@ async function loadHomeExtrasBundle(
     members: members.filter((item) => item.status !== "cancelled"),
     documents,
     serviceLogs,
+  };
+}
+
+async function loadHomeownerMessages(
+  homeId: string,
+  userId: string,
+  fallback: ReturnType<typeof readFallback>,
+): Promise<MessageThread[]> {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.from("messages").select("*").eq("home_id", homeId).order("created_at");
+    if (error || !data?.length) return fallback.messages;
+    const mine = data.filter((row) => row.sender_id === userId || row.recipient_id === userId);
+    if (!mine.length) return fallback.messages;
+    return [
+      {
+        id: "msg-agent",
+        name: "James Monroe",
+        initials: "JM",
+        preview: String(mine[mine.length - 1]?.body ?? ""),
+        type: "agent",
+        unread: false,
+        messages: mine.map((row) => ({
+          from: row.sender_id === userId ? ("me" as const) : ("them" as const),
+          body: String(row.body ?? ""),
+          at: new Date(String(row.created_at)).toLocaleString(),
+        })),
+      },
+    ];
+  } catch {
+    return fallback.messages;
+  }
+}
+
+async function loadHistoryEvents(homeId: string, fallback: ReturnType<typeof readFallback>): Promise<TaskHistoryEvent[]> {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.from("task_history_events").select("*").eq("home_id", homeId).order("created_at", { ascending: false });
+    if (error || !data) return fallback.historyEvents.filter((item) => item.home_id === homeId);
+    return data as TaskHistoryEvent[];
+  } catch {
+    return fallback.historyEvents.filter((item) => item.home_id === homeId);
+  }
+}
+
+function templateTaskFields(template: { frequency: string; frequencyDays?: number; reminderLeadDays?: number; diyOrPro?: string; dueInDays: number }) {
+  const frequencyDays = template.frequencyDays ?? daysFromFrequency(template.frequency) ?? 365;
+  return {
+    frequency_days: frequencyDays,
+    reminder_lead_days: template.reminderLeadDays ?? 7,
+    start_date: addDays(template.dueInDays - frequencyDays),
+    diy_or_pro: template.diyOrPro ?? "DIY",
+    enabled: true,
   };
 }
 
@@ -564,6 +663,10 @@ export async function completeHomeownerOnboarding(input: {
   interestRate?: number | null;
   bedrooms?: number | null;
   bathrooms?: number | null;
+  shareEquity?: boolean;
+  notifyMaint?: boolean;
+  notifyAgent?: boolean;
+  notifyEquity?: boolean;
 }) {
   const enabled = new Set(input.enabledKeys);
   const extras: Partial<Home> = {
@@ -573,6 +676,10 @@ export async function completeHomeownerOnboarding(input: {
     interest_rate: input.interestRate ?? null,
     bedrooms: input.bedrooms ?? null,
     bathrooms: input.bathrooms ?? null,
+    share_equity_with_lender: input.shareEquity ?? true,
+    notify_maint: input.notifyMaint ?? true,
+    notify_agent: input.notifyAgent ?? true,
+    notify_equity: input.notifyEquity ?? true,
   };
 
   if (isDemoSession()) {
@@ -622,6 +729,7 @@ export async function completeHomeownerOnboarding(input: {
           completed_at: null,
           completed_notes: null,
           created_at: new Date().toISOString(),
+          ...templateTaskFields(template),
         });
       });
       return {
@@ -631,6 +739,9 @@ export async function completeHomeownerOnboarding(input: {
           full_name: input.fullName,
           phone: input.phone,
           onboarding_completed: true,
+          notify_maint: input.notifyMaint ?? true,
+          notify_agent: input.notifyAgent ?? true,
+          notify_equity: input.notifyEquity ?? true,
         },
         home,
         homes: [home, ...(state.homes ?? []).filter((item) => item.id !== home.id)],
@@ -762,6 +873,7 @@ export async function completeHomeownerOnboarding(input: {
         completed_notes: null,
         created_at: new Date().toISOString(),
       }).status,
+      ...templateTaskFields(template),
     };
   });
   if (taskRows.length) {
@@ -774,19 +886,43 @@ export async function completeHomeownerOnboarding(input: {
     await supabase.rpc("accept_agent_invite", { p_token: inviteToken, p_home_id: home.id });
     setPendingInviteToken(null);
   }
+  const household = readPendingHousehold();
+  if (household) {
+    await joinHousehold(household);
+    writePendingHousehold(null);
+  }
 }
 
-export async function completeAgentOnboarding(input: { fullName: string; company: string; phone: string }) {
+export async function completeAgentOnboarding(input: {
+  fullName: string;
+  company: string;
+  phone: string;
+  licenseNumber?: string;
+  photoUrl?: string | null;
+  serviceAreas?: string[];
+  twoFactorEnabled?: boolean;
+  partners?: string[];
+}) {
+  const patch: Partial<Profile> = {
+    full_name: input.fullName,
+    company: input.company,
+    phone: input.phone,
+    onboarding_completed: true,
+    license_number: input.licenseNumber ?? null,
+    photo_url: input.photoUrl ?? null,
+    service_areas: (input.serviceAreas ?? []).join(", "),
+    two_factor_enabled: input.twoFactorEnabled ?? false,
+  };
   if (isDemoSession()) {
     mutateDemo((state) => ({
       ...state,
-      profile: {
-        ...state.profile,
-        full_name: input.fullName,
-        company: input.company,
-        phone: input.phone,
-        onboarding_completed: true,
-      },
+      profile: { ...state.profile, ...patch },
+      partners: (input.partners ?? []).length
+        ? [
+            ...TRUSTED_PARTNERS.filter((item) => input.partners!.includes(item.name)),
+            ...state.partners.filter((item) => !(input.partners ?? []).includes(item.name)),
+          ]
+        : state.partners,
     }));
     return;
   }
@@ -794,29 +930,74 @@ export async function completeAgentOnboarding(input: { fullName: string; company
   const supabase = requireSupabase();
   const session = await getSessionInfo();
   if (!session.profile) throw new Error("Not signed in.");
-  const { error } = await supabase
-    .from("profiles")
-    .update({
-      full_name: input.fullName,
-      company: input.company,
-      phone: input.phone,
-      onboarding_completed: true,
-    })
-    .eq("id", session.profile.id);
-  if (error) throw error;
+  const { error } = await supabase.from("profiles").update(patch).eq("id", session.profile.id);
+  if (error) {
+    await supabase
+      .from("profiles")
+      .update({
+        full_name: input.fullName,
+        company: input.company,
+        phone: input.phone,
+        onboarding_completed: true,
+      })
+      .eq("id", session.profile.id);
+    mutateFallback((state) => ({ ...state, profileExtras: { ...state.profileExtras, ...patch } }));
+  }
 }
 
-export async function completeLenderOnboarding(input: { fullName: string; company: string; phone: string }) {
-  return completeAgentOnboarding(input);
+export async function completeLenderOnboarding(input: {
+  fullName: string;
+  company: string;
+  phone: string;
+  nmlsNumber?: string;
+  extraDisclosure?: string;
+  twoFactorEnabled?: boolean;
+  partnerInvites?: string;
+}) {
+  const patch: Partial<Profile> = {
+    full_name: input.fullName,
+    company: input.company,
+    phone: input.phone,
+    onboarding_completed: true,
+    nmls_number: input.nmlsNumber ?? null,
+    extra_disclosure: input.extraDisclosure ?? null,
+    two_factor_enabled: input.twoFactorEnabled ?? false,
+  };
+  if (isDemoSession()) {
+    mutateDemo((state) => ({ ...state, profile: { ...state.profile, ...patch } }));
+    return;
+  }
+  const supabase = requireSupabase();
+  const session = await getSessionInfo();
+  if (!session.profile) throw new Error("Not signed in.");
+  const { error } = await supabase.from("profiles").update(patch).eq("id", session.profile.id);
+  if (error) {
+    await supabase
+      .from("profiles")
+      .update({
+        full_name: input.fullName,
+        company: input.company,
+        phone: input.phone,
+        onboarding_completed: true,
+      })
+      .eq("id", session.profile.id);
+    mutateFallback((state) => ({ ...state, profileExtras: { ...state.profileExtras, ...patch } }));
+  }
 }
 
 export async function markTaskDone(
   taskId: string,
   notes: string,
-  extras?: { completedAt?: string; cost?: number | null },
+  extras?: { completedAt?: string; cost?: number | null; who?: string },
 ) {
-  const completedAt = extras?.completedAt ? new Date(extras.completedAt).toISOString() : new Date().toISOString();
+  const completedAt = extras?.completedAt
+    ? extras.completedAt.includes("T")
+      ? extras.completedAt
+      : new Date(`${extras.completedAt}T${new Date().toTimeString().slice(0, 8)}`).toISOString()
+    : new Date().toISOString();
   const cost = extras?.cost ?? null;
+  const session = await getSessionInfo();
+  const who = extras?.who || session.profile?.full_name || "Homeowner";
 
   if (isDemoSession()) {
     mutateDemo((state) => {
@@ -830,25 +1011,39 @@ export async function markTaskDone(
               completed_at: completedAt,
               completed_notes: notes || null,
               completed_cost: cost,
+              completed_by: who,
             }
           : item,
       );
-      const interval = daysFromFrequency(task.frequency);
+      const interval = task.frequency_days ?? daysFromFrequency(task.frequency);
       if (interval && task.system_id) {
         updated.push(
           withComputedStatus({
             ...task,
             id: newDemoId(),
             due_date: addDays(interval),
+            start_date: addDays(0),
             status: "upcoming",
             completed_at: null,
             completed_notes: null,
             completed_cost: null,
+            completed_by: null,
             created_at: completedAt,
           }),
         );
       }
-      return { ...state, tasks: updated };
+      const event: TaskHistoryEvent = {
+        id: newDemoId(),
+        home_id: task.home_id,
+        task_id: task.id,
+        title: task.title,
+        action: "completed",
+        who,
+        notes: notes || null,
+        cost,
+        created_at: completedAt,
+      };
+      return { ...state, tasks: updated, historyEvents: [event, ...(state.historyEvents ?? [])] };
     });
     return;
   }
@@ -861,6 +1056,7 @@ export async function markTaskDone(
     completed_at: completedAt,
     completed_notes: notes || null,
     completed_cost: cost,
+    completed_by: who,
   };
   const { error: updateError } = await supabase.from("maintenance_tasks").update(patch).eq("id", taskId);
   if (updateError) {
@@ -873,9 +1069,13 @@ export async function markTaskDone(
       })
       .eq("id", taskId);
     if (fallbackError) throw fallbackError;
+    mutateFallback((state) => ({
+      ...state,
+      taskExtras: { ...state.taskExtras, [taskId]: { ...state.taskExtras[taskId], completed_by: who, completed_cost: cost } },
+    }));
   }
 
-  const interval = daysFromFrequency(task.frequency);
+  const interval = (task.frequency_days as number | null) ?? daysFromFrequency(task.frequency);
   if (interval) {
     await supabase.from("maintenance_tasks").insert({
       home_id: task.home_id,
@@ -888,6 +1088,15 @@ export async function markTaskDone(
       status: "upcoming",
     });
   }
+  await recordHistoryEvent({
+    home_id: task.home_id,
+    task_id: taskId,
+    title: task.title,
+    action: "completed",
+    who,
+    notes: notes || null,
+    cost,
+  });
 }
 
 export async function addCustomTask(input: {
@@ -997,17 +1206,39 @@ export async function updateSystemDetails(
   }
 }
 
-export async function addAppliance(input: Omit<Appliance, "id" | "created_at">) {
+export async function addAppliance(input: Omit<Appliance, "id" | "created_at">): Promise<Appliance> {
+  const appliance: Appliance = { ...input, id: newDemoId(), created_at: new Date().toISOString() };
   if (isDemoSession()) {
     mutateDemo((state) => ({
       ...state,
-      appliances: [{ ...input, id: newDemoId(), created_at: new Date().toISOString() }, ...state.appliances],
+      appliances: [appliance, ...state.appliances],
     }));
-    return;
+    return appliance;
   }
   const supabase = requireSupabase();
-  const { error } = await supabase.from("appliances").insert(input);
-  if (error) throw error;
+  const { data, error } = await supabase.from("appliances").insert(input).select("*").single();
+  if (error) {
+    const core = {
+      home_id: input.home_id,
+      name: input.name,
+      category: input.category,
+      brand: input.brand,
+      model: input.model,
+      serial_number: input.serial_number,
+      purchase_date: input.purchase_date,
+      warranty_expiry: input.warranty_expiry,
+      notes: input.notes,
+    };
+    const inserted = await supabase.from("appliances").insert(core).select("*").single();
+    if (inserted.error) throw inserted.error;
+    const saved = { ...(inserted.data as Appliance), ...input, id: (inserted.data as Appliance).id };
+    mutateFallback((state) => ({
+      ...state,
+      applianceExtras: { ...state.applianceExtras, [saved.id]: input as unknown as Record<string, unknown> },
+    }));
+    return saved;
+  }
+  return (data as Appliance) ?? appliance;
 }
 
 export async function updateHome(homeId: string, patch: Partial<Home>) {
@@ -1612,6 +1843,7 @@ export async function addDocument(input: {
   fileName?: string;
   fileSize?: string;
   mimeType?: string;
+  fileData?: string | null;
 }): Promise<HomeDocument> {
   const doc: HomeDocument = {
     id: newDemoId(),
@@ -1624,6 +1856,7 @@ export async function addDocument(input: {
     uploaded_at: new Date().toISOString(),
     notes: "Just uploaded",
     created_at: new Date().toISOString(),
+    file_data: input.fileData ?? null,
   };
   if (isDemoSession()) {
     mutateDemo((state) => ({ ...state, documents: [doc, ...(state.documents ?? [])] }));
@@ -1635,6 +1868,18 @@ export async function addDocument(input: {
     if (error) throw error;
     return data as HomeDocument;
   } catch {
+    try {
+      const supabase = requireSupabase();
+      const withoutFile = { ...doc };
+      delete withoutFile.file_data;
+      const { data, error } = await supabase.from("home_documents").insert(withoutFile).select("*").single();
+      if (!error && data) {
+        mutateFallback((state) => ({ ...state, documents: [doc, ...state.documents] }));
+        return { ...(data as HomeDocument), file_data: doc.file_data };
+      }
+    } catch {
+      // Keep a local copy if the optional file_data column is missing.
+    }
     mutateFallback((state) => ({ ...state, documents: [doc, ...state.documents] }));
     return doc;
   }
@@ -1713,7 +1958,7 @@ export async function deleteServiceLog(id: string) {
 }
 
 export async function resetSystemSchedule(homeId: string, systemId: string, systemKey: string) {
-  const templates = templatesForSystems([systemKey]);
+  const templates = defaultTemplatesForSystem(systemKey);
   if (isDemoSession()) {
     mutateDemo((state) => {
       const kept = state.tasks.filter((task) => !(task.system_id === systemId && task.status !== "completed"));
@@ -1731,6 +1976,7 @@ export async function resetSystemSchedule(homeId: string, systemId: string, syst
           completed_at: null,
           completed_notes: null,
           created_at: new Date().toISOString(),
+          ...templateTaskFields(template),
         }),
       );
       return { ...state, tasks: [...kept, ...restored] };
@@ -1829,6 +2075,429 @@ export async function requestRefinanceQuote(message: string) {
     partnerName: bundle.lender?.name ?? "Rachel Barnes",
     message,
   });
+}
+
+export async function undoTaskDone(taskId: string, who?: string) {
+  const session = await getSessionInfo();
+  const actor = who || session.profile?.full_name || "Homeowner";
+  const undoneAt = new Date().toISOString();
+
+  if (isDemoSession()) {
+    mutateDemo((state) => {
+      const task = state.tasks.find((item) => item.id === taskId);
+      if (!task || task.status !== "completed") return state;
+      const event: TaskHistoryEvent = {
+        id: newDemoId(),
+        home_id: task.home_id,
+        task_id: task.id,
+        title: task.title,
+        action: "undone",
+        who: actor,
+        notes: null,
+        cost: null,
+        created_at: undoneAt,
+      };
+      return {
+        ...state,
+        tasks: state.tasks.map((item) =>
+          item.id === taskId
+            ? withComputedStatus({
+                ...item,
+                status: "due",
+                completed_at: null,
+                completed_notes: null,
+                completed_cost: null,
+                completed_by: null,
+              })
+            : item,
+        ),
+        historyEvents: [event, ...(state.historyEvents ?? [])],
+      };
+    });
+    return;
+  }
+
+  const supabase = requireSupabase();
+  const { data: task, error } = await supabase.from("maintenance_tasks").select("*").eq("id", taskId).single();
+  if (error) throw error;
+  if (task.status !== "completed") return;
+  const { error: updateError } = await supabase
+    .from("maintenance_tasks")
+    .update({ status: "due", completed_at: null, completed_notes: null, completed_cost: null, completed_by: null })
+    .eq("id", taskId);
+  if (updateError) {
+    await supabase.from("maintenance_tasks").update({ status: "due", completed_at: null, completed_notes: null }).eq("id", taskId);
+  }
+  await recordHistoryEvent({
+    home_id: task.home_id,
+    task_id: taskId,
+    title: task.title,
+    action: "undone",
+    who: actor,
+    notes: null,
+    cost: null,
+  });
+}
+
+async function recordHistoryEvent(input: Omit<TaskHistoryEvent, "id" | "created_at">) {
+  const event: TaskHistoryEvent = { ...input, id: newDemoId(), created_at: new Date().toISOString() };
+  try {
+    const supabase = requireSupabase();
+    const { error } = await supabase.from("task_history_events").insert(event);
+    if (error) throw error;
+  } catch {
+    mutateFallback((state) => ({ ...state, historyEvents: [event, ...state.historyEvents] }));
+  }
+}
+
+export async function updateMaintenanceTask(taskId: string, patch: Partial<MaintenanceTask>) {
+  const nextDue =
+    patch.start_date && (patch.frequency_days || patch.frequency)
+      ? calcNextDue(patch.start_date, patch.frequency_days ?? daysFromFrequency(patch.frequency) ?? 90)
+      : patch.due_date;
+  const normalized = {
+    ...patch,
+    due_date: nextDue ?? patch.due_date,
+    frequency:
+      patch.frequency ??
+      (patch.frequency_days ? frequencyLabel(patch.frequency_days, ![30, 60, 90, 182, 365].includes(patch.frequency_days)) : undefined),
+  };
+  if (isDemoSession()) {
+    mutateDemo((state) => ({
+      ...state,
+      tasks: state.tasks.map((item) =>
+        item.id === taskId
+          ? withComputedStatus({
+              ...item,
+              ...normalized,
+              frequency: normalized.frequency ?? item.frequency,
+              due_date: normalized.due_date ?? item.due_date,
+            })
+          : item,
+      ),
+    }));
+    return;
+  }
+  try {
+    const supabase = requireSupabase();
+    const { error } = await supabase.from("maintenance_tasks").update(normalized).eq("id", taskId);
+    if (error) throw error;
+  } catch {
+    const core = {
+      title: normalized.title,
+      description: normalized.description,
+      frequency: normalized.frequency,
+      due_date: normalized.due_date,
+      status: normalized.status,
+    };
+    const cleaned = Object.fromEntries(Object.entries(core).filter(([, value]) => value !== undefined));
+    if (Object.keys(cleaned).length) {
+      const supabase = requireSupabase();
+      await supabase.from("maintenance_tasks").update(cleaned).eq("id", taskId);
+    }
+    mutateFallback((state) => ({
+      ...state,
+      taskExtras: { ...state.taskExtras, [taskId]: { ...state.taskExtras[taskId], ...normalized } },
+    }));
+  }
+}
+
+export async function addSystemTask(input: {
+  homeId: string;
+  systemId: string;
+  title: string;
+  frequencyDays: number;
+  reminderLeadDays: number;
+  startDate: string;
+  diyOrPro: "DIY" | "Pro";
+}) {
+  const due = calcNextDue(input.startDate, input.frequencyDays) ?? addDays(input.frequencyDays);
+  await addCustomTask({
+    homeId: input.homeId,
+    systemId: input.systemId,
+    title: input.title,
+    description: "",
+    dueDate: due,
+    frequency: frequencyLabel(input.frequencyDays, ![30, 60, 90, 182, 365].includes(input.frequencyDays)),
+    season: "All year",
+  });
+  const bundle = await loadHomeownerBundle();
+  const created = bundle.tasks.find((task) => task.title === input.title && task.system_id === input.systemId);
+  if (created) {
+    await updateMaintenanceTask(created.id, {
+      frequency_days: input.frequencyDays,
+      reminder_lead_days: input.reminderLeadDays,
+      start_date: input.startDate,
+      diy_or_pro: input.diyOrPro,
+      due_date: due,
+      enabled: true,
+    });
+  }
+}
+
+export async function removeMaintenanceTask(taskId: string) {
+  if (isDemoSession()) {
+    mutateDemo((state) => ({ ...state, tasks: state.tasks.filter((item) => item.id !== taskId) }));
+    return;
+  }
+  const supabase = requireSupabase();
+  const { error } = await supabase.from("maintenance_tasks").delete().eq("id", taskId);
+  if (error) throw error;
+}
+
+export async function resetAllSystemSchedules(homeId: string, systems: { id: string; system_key: string }[]) {
+  for (const system of systems) {
+    await resetSystemSchedule(homeId, system.id, system.system_key);
+  }
+}
+
+export async function sendAgentMessage(body: string, kind: "agent" | "lender" | "strategize" | "refi" = "agent") {
+  const text = body.trim();
+  if (!text) return;
+  const bundle = await loadHomeownerBundle();
+  const recipientName =
+    kind === "lender" || kind === "refi" ? bundle.lender?.name ?? "Rachel Barnes" : bundle.agent?.full_name ?? "James Monroe";
+  const threadId = kind === "lender" || kind === "refi" ? "msg-lender" : "msg-agent";
+
+  if (isDemoSession()) {
+    mutateDemo((state) => {
+      const existing = state.messages.find((thread) => thread.id === threadId);
+      const message = { from: "me" as const, body: text, at: "Just now" };
+      const thread: MessageThread = existing
+        ? { ...existing, preview: text, unread: false, messages: [...existing.messages, message] }
+        : {
+            id: threadId,
+            name: recipientName,
+            initials: recipientName
+              .split(" ")
+              .map((part) => part[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase(),
+            preview: text,
+            type: kind,
+            unread: false,
+            messages: [message],
+          };
+      return {
+        ...state,
+        messages: [thread, ...state.messages.filter((item) => item.id !== threadId)],
+        inquiries:
+          kind === "refi"
+            ? [
+                {
+                  id: newDemoId(),
+                  name: state.profile.full_name || "Homeowner",
+                  initials: "ME",
+                  type: "Refinance",
+                  detail: text,
+                  status: "new" as const,
+                  created_at: new Date().toISOString(),
+                },
+                ...state.inquiries,
+              ]
+            : state.inquiries,
+      };
+    });
+    return;
+  }
+
+  try {
+    const supabase = requireSupabase();
+    const session = await getSessionInfo();
+    await supabase.from("messages").insert({
+      home_id: bundle.home?.id ?? null,
+      sender_id: session.profile?.id,
+      recipient_id: kind === "lender" || kind === "refi" ? null : bundle.home?.agent_id,
+      thread_key: threadId,
+      body: text,
+    });
+  } catch {
+    mutateFallback((state) => {
+      const existing = state.messages.find((thread) => thread.id === threadId);
+      const message = { from: "me" as const, body: text, at: "Just now" };
+      const thread: MessageThread = existing
+        ? { ...existing, preview: text, messages: [...existing.messages, message] }
+        : {
+            id: threadId,
+            name: recipientName,
+            initials: "JM",
+            preview: text,
+            type: kind,
+            unread: false,
+            messages: [message],
+          };
+      return { ...state, messages: [thread, ...state.messages.filter((item) => item.id !== threadId)] };
+    });
+  }
+  if (kind === "refi" && bundle.home) {
+    await requestPartnerQuote({ homeId: bundle.home.id, partnerName: recipientName, message: text });
+  }
+}
+
+export async function refreshMarketRate() {
+  const next = Math.round((6.37 + Math.random() * 0.16) * 100) / 100;
+  const asOf = new Date().toISOString();
+  if (isDemoSession()) {
+    mutateDemo((state) => ({
+      ...state,
+      marketRatePrev: state.marketRatePrev ?? state.marketRate ?? 6.53,
+      marketRate: next,
+      marketRateAsOf: asOf,
+    }));
+    return { rate: next, asOf };
+  }
+  const fallback = mutateFallback((state) => ({
+    ...state,
+    marketRatePrev: state.marketRatePrev || state.marketRate,
+    marketRate: next,
+    marketRateAsOf: asOf,
+  }));
+  return { rate: fallback.marketRate, asOf };
+}
+
+export async function deleteDocument(id: string) {
+  if (isDemoSession()) {
+    mutateDemo((state) => ({ ...state, documents: (state.documents ?? []).filter((item) => item.id !== id) }));
+    return;
+  }
+  try {
+    const supabase = requireSupabase();
+    const { error } = await supabase.from("home_documents").delete().eq("id", id);
+    if (error) throw error;
+  } catch {
+    mutateFallback((state) => ({ ...state, documents: state.documents.filter((item) => item.id !== id) }));
+  }
+}
+
+export async function updateAppliance(id: string, patch: Partial<Appliance>) {
+  if (isDemoSession()) {
+    mutateDemo((state) => ({
+      ...state,
+      appliances: state.appliances.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    }));
+    return;
+  }
+  try {
+    const supabase = requireSupabase();
+    const { error } = await supabase.from("appliances").update(patch).eq("id", id);
+    if (error) throw error;
+  } catch {
+    const core = {
+      name: patch.name,
+      category: patch.category,
+      brand: patch.brand,
+      model: patch.model,
+      serial_number: patch.serial_number,
+      warranty_expiry: patch.warranty_expiry,
+      notes: patch.notes,
+    };
+    const cleaned = Object.fromEntries(Object.entries(core).filter(([, value]) => value !== undefined));
+    if (Object.keys(cleaned).length) {
+      const supabase = requireSupabase();
+      await supabase.from("appliances").update(cleaned).eq("id", id);
+    }
+    mutateFallback((state) => ({
+      ...state,
+      applianceExtras: { ...state.applianceExtras, [id]: { ...state.applianceExtras[id], ...patch } },
+    }));
+  }
+}
+
+export async function deleteAppliance(id: string) {
+  if (isDemoSession()) {
+    mutateDemo((state) => ({ ...state, appliances: state.appliances.filter((item) => item.id !== id) }));
+    return;
+  }
+  const supabase = requireSupabase();
+  const { error } = await supabase.from("appliances").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function setPreviewMember(memberId: string | null) {
+  writePreviewMemberId(memberId);
+  if (isDemoSession()) {
+    mutateDemo((state) => ({ ...state, previewMemberId: memberId }));
+  }
+}
+
+export async function joinHousehold(code: string) {
+  const normalized = code.trim().toUpperCase();
+  writePendingHousehold(normalized);
+  if (isDemoSession()) {
+    mutateDemo((state) => ({ ...state, householdCode: normalized, inviteCode: state.inviteCode || normalized }));
+    return { ok: true, address: stateAddress() };
+  }
+  try {
+    const supabase = requireSupabase();
+    const session = await getSessionInfo();
+    const { data: homes } = await supabase.from("homes").select("*").eq("invite_code", normalized).limit(1);
+    const home = (homes?.[0] as Home | undefined) ?? null;
+    if (home && session.profile) {
+      await supabase.from("household_memberships").upsert({
+        home_id: home.id,
+        user_id: session.profile.id,
+        invite_code: normalized,
+      });
+      writeActiveHomeId(home.id);
+      return { ok: true, address: home.address };
+    }
+  } catch {
+    // Fall through to local pending household if membership tables are missing.
+  }
+  mutateFallback((state) => ({ ...state, householdCode: normalized }));
+  return { ok: true, address: null };
+}
+
+function stateAddress() {
+  return readDemoState()?.home?.address ?? "123 Maple Street";
+}
+
+export async function previewHousehold(code: string) {
+  const normalized = code.trim().toUpperCase();
+  if (!normalized) return null;
+  if (normalized === DEFAULT_INVITE_CODE || normalized.startsWith("HW-HH-")) {
+    return { code: normalized, address: "123 Maple Street, Salt Lake City, UT" };
+  }
+  try {
+    const supabase = createClient();
+    const { data } = await supabase.from("homes").select("address, city, state, invite_code").eq("invite_code", normalized).maybeSingle();
+    if (data) {
+      return {
+        code: normalized,
+        address: [data.address, data.city, data.state].filter(Boolean).join(", "),
+      };
+    }
+  } catch {
+    return { code: normalized, address: null };
+  }
+  return null;
+}
+
+export async function saveOnboardingProgress(patch: Partial<Profile> & { skipped?: string[] }) {
+  if (isDemoSession()) {
+    mutateDemo((state) => ({
+      ...state,
+      profile: { ...state.profile, ...patch },
+      skippedOnboarding: patch.skipped ?? state.skippedOnboarding ?? [],
+    }));
+    return;
+  }
+  await updateProfile(patch);
+}
+
+export async function markTourDone() {
+  await saveOnboardingProgress({ onboarding_tour_done: true });
+}
+
+export async function dismissChecklist() {
+  await saveOnboardingProgress({ checklist_dismissed: true });
+}
+
+export function isValidConnectCode(code: string, kind: "agent" | "lender") {
+  const value = code.trim().toUpperCase();
+  if (kind === "agent") return /^HW-AGT-[A-Z0-9]{3,}$/.test(value);
+  return /^HW-LND-[A-Z0-9]{3,}$/.test(value);
 }
 
 export type { MessageThread };

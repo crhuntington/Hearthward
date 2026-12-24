@@ -17,6 +17,17 @@ export type Profile = {
   phone: string | null;
   onboarding_completed: boolean;
   created_at: string;
+  license_number?: string | null;
+  nmls_number?: string | null;
+  extra_disclosure?: string | null;
+  onboarding_tour_done?: boolean | null;
+  checklist_dismissed?: boolean | null;
+  photo_url?: string | null;
+  service_areas?: string | null;
+  two_factor_enabled?: boolean | null;
+  notify_maint?: boolean | null;
+  notify_agent?: boolean | null;
+  notify_equity?: boolean | null;
 };
 
 export type Home = {
@@ -55,6 +66,10 @@ export type Home = {
   lender_toft_id?: string | null;
   lender_connected?: boolean | null;
   agent_connected?: boolean | null;
+  share_equity_with_lender?: boolean | null;
+  notify_maint?: boolean | null;
+  notify_agent?: boolean | null;
+  notify_equity?: boolean | null;
 };
 
 export type HomeSystem = {
@@ -122,6 +137,7 @@ export type HomeDocument = {
   uploaded_at: string;
   notes: string | null;
   created_at: string;
+  file_data?: string | null;
 };
 
 export type ConnectedLender = {
@@ -147,6 +163,24 @@ export type MaintenanceTask = {
   completed_at: string | null;
   completed_notes: string | null;
   completed_cost?: number | null;
+  completed_by?: string | null;
+  frequency_days?: number | null;
+  reminder_lead_days?: number | null;
+  start_date?: string | null;
+  diy_or_pro?: "DIY" | "Pro" | string | null;
+  enabled?: boolean | null;
+  created_at: string;
+};
+
+export type TaskHistoryEvent = {
+  id: string;
+  home_id: string;
+  task_id: string | null;
+  title: string;
+  action: "completed" | "undone";
+  who: string | null;
+  notes: string | null;
+  cost: number | null;
   created_at: string;
 };
 
@@ -162,6 +196,11 @@ export type Appliance = {
   warranty_expiry: string | null;
   notes: string | null;
   created_at: string;
+  photos?: string[] | null;
+  year_installed?: number | null;
+  last_serviced?: string | null;
+  service_notes?: string | null;
+  details?: Record<string, string> | null;
 };
 
 export type AgentInvite = {
@@ -242,6 +281,12 @@ export type HomeownerBundle = {
   lender: ConnectedLender | null;
   agentConnected: boolean;
   lenderConnected: boolean;
+  messages: MessageThread[];
+  historyEvents: TaskHistoryEvent[];
+  previewMember: SharedAccessMember | null;
+  marketRate: number;
+  marketRatePrev: number;
+  marketRateAsOf: string;
 };
 
 export type AgentClient = {
@@ -290,4 +335,11 @@ export type DemoState = {
   lender: ConnectedLender | null;
   agentConnected: boolean;
   lenderConnected: boolean;
+  historyEvents: TaskHistoryEvent[];
+  previewMemberId: string | null;
+  householdCode: string | null;
+  marketRate: number;
+  marketRatePrev: number;
+  marketRateAsOf: string;
+  skippedOnboarding: string[];
 };
