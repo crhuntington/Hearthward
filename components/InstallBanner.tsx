@@ -30,7 +30,7 @@ export function InstallBanner() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [iosHint, setIosHint] = useState(false);
   const [visible, setVisible] = useState(false);
-  const aboveTabBar = pathname.startsWith("/dashboard") || pathname.startsWith("/agent");
+  const aboveTabBar = pathname.startsWith("/dashboard") || pathname.startsWith("/agent") || pathname.startsWith("/onboarding");
 
   useEffect(() => {
     if (isStandalone() || window.localStorage.getItem(DISMISS_KEY) === "1") return;

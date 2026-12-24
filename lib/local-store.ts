@@ -1,6 +1,6 @@
-import type { Home, HomeDocument, ServiceLog, SharedAccessMember } from "@/lib/types";
+import type { Home, HomeDocument, MaintenanceTask, MessageThread, ServiceLog, SharedAccessMember, TaskHistoryEvent } from "@/lib/types";
 
-const KEY = "toft.fallback.v3";
+const KEY = "toft.fallback.v4";
 
 export type FallbackState = {
   extraHomes: Home[];
@@ -19,6 +19,16 @@ export type FallbackState = {
       lenderToftId?: string;
     }
   >;
+  messages: MessageThread[];
+  historyEvents: TaskHistoryEvent[];
+  taskExtras: Record<string, Partial<MaintenanceTask>>;
+  applianceExtras: Record<string, Record<string, unknown>>;
+  profileExtras: Record<string, unknown>;
+  previewMemberId: string | null;
+  householdCode: string | null;
+  marketRate: number;
+  marketRatePrev: number;
+  marketRateAsOf: string;
 };
 
 const EMPTY: FallbackState = {
@@ -29,13 +39,23 @@ const EMPTY: FallbackState = {
   photos: {},
   details: {},
   connections: {},
+  messages: [],
+  historyEvents: [],
+  taskExtras: {},
+  applianceExtras: {},
+  profileExtras: {},
+  previewMemberId: null,
+  householdCode: null,
+  marketRate: 6.45,
+  marketRatePrev: 6.53,
+  marketRateAsOf: new Date().toISOString(),
 };
 
 function read(): FallbackState {
   if (typeof window === "undefined") return EMPTY;
   try {
     const raw = window.localStorage.getItem(KEY);
-    if (!raw) return { ...EMPTY };
+    if (!raw) return { ...EMPTY, marketRateAsOf: new Date().toISOString() };
     return { ...EMPTY, ...(JSON.parse(raw) as FallbackState) };
   } catch {
     return { ...EMPTY };
@@ -68,4 +88,30 @@ export function writeActiveHomeId(id: string | null) {
   if (typeof window === "undefined") return;
   if (id) window.localStorage.setItem(ACTIVE_KEY, id);
   else window.localStorage.removeItem(ACTIVE_KEY);
+}
+
+const PREVIEW_KEY = "toft.previewMemberId";
+
+export function readPreviewMemberId(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(PREVIEW_KEY);
+}
+
+export function writePreviewMemberId(id: string | null) {
+  if (typeof window === "undefined") return;
+  if (id) window.localStorage.setItem(PREVIEW_KEY, id);
+  else window.localStorage.removeItem(PREVIEW_KEY);
+}
+
+const HOUSEHOLD_KEY = "toft.pendingHousehold";
+
+export function readPendingHousehold(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(HOUSEHOLD_KEY);
+}
+
+export function writePendingHousehold(code: string | null) {
+  if (typeof window === "undefined") return;
+  if (code) window.localStorage.setItem(HOUSEHOLD_KEY, code);
+  else window.localStorage.removeItem(HOUSEHOLD_KEY);
 }

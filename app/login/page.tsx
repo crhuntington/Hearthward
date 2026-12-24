@@ -22,12 +22,13 @@ export default function LoginPage() {
     event.preventDefault();
     setError(null);
     if (!configured) {
-      setError("Supabase keys are not set yet. Use a demo button to explore Toft immediately.");
+      enterDemo(role);
+      router.push(role === "agent" ? "/agent" : role === "lender" ? "/lender" : "/dashboard");
       return;
     }
     setBusy(true);
     try {
-      const session = await signInWithPassword(email, password);
+      const session = await signInWithPassword(email, password, role);
       router.push(destinationForProfile(session.profile));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
@@ -62,15 +63,15 @@ export default function LoginPage() {
         </div>
         <div className="login-field">
           <div className="login-field-label">Email address</div>
-          <input className="login-input" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input className="login-input" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required={configured} />
         </div>
         <div className="login-field">
           <div className="login-field-label">Password</div>
-          <input className="login-input" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input className="login-input" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required={configured} />
         </div>
         {error ? <p style={{ color: "#993C1D", fontSize: 13, marginBottom: 8 }}>{error}</p> : null}
         <button className="login-btn" type="submit" disabled={busy}>
-          {busy ? "Signing in…" : "Sign in"}
+          {busy ? "Signing in…" : configured ? "Sign in" : `Continue as ${role}`}
         </button>
         <div className="login-demo-row">
           <button type="button" className="login-demo-btn" onClick={() => startDemo("homeowner")}>
