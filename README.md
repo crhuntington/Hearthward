@@ -31,7 +31,7 @@ Home-screen icons live in `public/icons/` (`icon-192.png`, `icon-512.png`, maska
 cp .env.example .env.local
 ```
 
-3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `supabase/migrations/002_full_app_schema.sql`, in the SQL editor.
+3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `supabase/migrations/002_full_app_schema.sql`, then `supabase/migrations/003_properties_shared_access.sql`, in the SQL editor.
 4. In Supabase Auth, enable Email provider. For the fastest local loop, you can disable email confirmation.
 5. Paste the project URL and anon key into `.env.local`.
 6. Install and run:
@@ -52,7 +52,7 @@ Open [http://localhost:3000](http://localhost:3000). If the keys are missing, us
 
 ## Database migration
 
-The schema lives in `supabase/migrations/001_initial_schema.sql` and `supabase/migrations/002_full_app_schema.sql`. Both files are idempotent. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
+The schema lives in `supabase/migrations/001_initial_schema.sql`, `supabase/migrations/002_full_app_schema.sql`, and `supabase/migrations/003_properties_shared_access.sql`. All three files are idempotent. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. `003` adds multi-property fields, shared access members, document vault metadata, and system service logs. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
 
 - `profiles`
 - `homes`
@@ -60,6 +60,9 @@ The schema lives in `supabase/migrations/001_initial_schema.sql` and `supabase/m
 - `maintenance_tasks`
 - `appliances`
 - `agent_invites`
+- `shared_access_members`
+- `system_service_logs`
+- `home_documents`
 
 A trigger creates a `profiles` row when a user signs up. Invite preview and acceptance use the SQL functions `get_invite_by_token` and `accept_agent_invite`.
 

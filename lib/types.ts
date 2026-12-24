@@ -3,6 +3,10 @@ export type TaskStatus = "upcoming" | "due" | "overdue" | "completed";
 export type InviteStatus = "pending" | "accepted";
 export type AppMode = "demo" | "supabase";
 export type DemoRole = "homeowner" | "agent" | "lender";
+export type PropertyType = "Primary" | "Rental" | "Vacation";
+export type MemberRole = "Owner" | "Partner" | "Family" | "Tenant" | "Property Manager";
+export type MemberStatus = "pending" | "joined" | "cancelled";
+export type ServiceKind = "DIY" | "Pro service" | "Repair" | "Inspection";
 
 export type Profile = {
   id: string;
@@ -38,9 +42,19 @@ export type Home = {
   lot_size?: string | null;
   lender_name?: string | null;
   loan_term?: number | null;
+  loan_term_years?: number | null;
   origination_date?: string | null;
+  loan_origination_date?: string | null;
   property_tax?: number | null;
+  annual_property_tax?: number | null;
   insurance?: number | null;
+  annual_insurance?: number | null;
+  nickname?: string | null;
+  property_type?: PropertyType | string | null;
+  invite_code?: string | null;
+  lender_toft_id?: string | null;
+  lender_connected?: boolean | null;
+  agent_connected?: boolean | null;
 };
 
 export type HomeSystem = {
@@ -56,6 +70,68 @@ export type HomeSystem = {
   notes: string | null;
   is_custom: boolean;
   created_at: string;
+  photos?: string[] | null;
+  details?: Record<string, string> | null;
+};
+
+export type SharedAccessMember = {
+  id: string;
+  owner_id: string;
+  home_id: string;
+  name: string;
+  email: string | null;
+  role: MemberRole;
+  status: MemberStatus;
+  joined_at: string | null;
+  access_expires: string | null;
+  lease_note: string | null;
+  tab_home: boolean;
+  tab_maint: boolean;
+  tab_value: boolean;
+  tab_partners: boolean;
+  tab_profile: boolean;
+  doc_inspection: boolean;
+  doc_closing: boolean;
+  doc_insurance: boolean;
+  notify_maint: boolean;
+  notify_agent: boolean;
+  notify_equity: boolean;
+  created_at: string;
+};
+
+export type ServiceLog = {
+  id: string;
+  home_id: string;
+  system_id: string;
+  title: string;
+  notes: string | null;
+  service_date: string | null;
+  cost: number | null;
+  kind: ServiceKind;
+  created_at: string;
+};
+
+export type HomeDocument = {
+  id: string;
+  home_id: string;
+  name: string;
+  category: string | null;
+  file_name: string | null;
+  file_size: string | null;
+  mime_type: string | null;
+  uploaded_at: string;
+  notes: string | null;
+  created_at: string;
+};
+
+export type ConnectedLender = {
+  name: string;
+  company: string;
+  toft_id: string;
+  nmls: string;
+  phone: string;
+  email: string;
+  website: string;
 };
 
 export type MaintenanceTask = {
@@ -152,12 +228,20 @@ export type Inquiry = {
 export type HomeownerBundle = {
   profile: Profile;
   home: Home | null;
+  homes: Home[];
   systems: HomeSystem[];
   tasks: MaintenanceTask[];
   appliances: Appliance[];
   agent: Profile | null;
   partners: Partner[];
   posts: { id: string; text: string; time: string }[];
+  members: SharedAccessMember[];
+  documents: HomeDocument[];
+  serviceLogs: ServiceLog[];
+  inviteCode: string;
+  lender: ConnectedLender | null;
+  agentConnected: boolean;
+  lenderConnected: boolean;
 };
 
 export type AgentClient = {
@@ -186,6 +270,8 @@ export type DemoState = {
   role: DemoRole;
   profile: Profile;
   home: Home | null;
+  homes: Home[];
+  activeHomeId: string | null;
   systems: HomeSystem[];
   tasks: MaintenanceTask[];
   appliances: Appliance[];
@@ -197,4 +283,11 @@ export type DemoState = {
   messages: MessageThread[];
   broadcasts: Broadcast[];
   inquiries: Inquiry[];
+  members: SharedAccessMember[];
+  documents: HomeDocument[];
+  serviceLogs: ServiceLog[];
+  inviteCode: string;
+  lender: ConnectedLender | null;
+  agentConnected: boolean;
+  lenderConnected: boolean;
 };
