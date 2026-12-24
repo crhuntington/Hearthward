@@ -301,7 +301,7 @@ export function seedAgentMessages(): MessageThread[] {
       replied: false,
       clientId: "demo-homeowner",
       context: { Address: "123 Maple St, SLC", "Home value": "$487,200", "Current rate": "4.875%", Balance: "$300,000", Equity: "$187,200" },
-      messages: [{ from: "them", body: "Hi James — Toft filled this in for me. Value $487,200, balance $300,000, equity $187,200, rate 4.875%. Can we talk refinance options?", at: "Today 9:30 AM" }],
+      messages: [{ from: "them", body: "Hi Rylar — Toft filled this in for me. Value $487,200, balance $300,000, equity $187,200, rate 4.875%. Can we talk refinance options?", at: "Today 9:30 AM" }],
     },
     {
       id: "msg-mr",
@@ -320,14 +320,14 @@ export function seedAgentMessages(): MessageThread[] {
       id: "msg-jl",
       name: "Jennifer Liu",
       initials: "JL",
-      preview: "Hi James, I need a licensed plumber...",
+      preview: "Hi Rylar, I need a licensed plumber...",
       type: "contractor",
       category: "maintenance",
       unread: false,
       replied: true,
       clientId: "jl",
       messages: [
-        { from: "them", body: "Hi James, I need a licensed plumber for the water heater.", at: "Yesterday 2:44 PM" },
+        { from: "them", body: "Hi Rylar, I need a licensed plumber for the water heater.", at: "Yesterday 2:44 PM" },
         { from: "me", body: "Try Flow Pro Plumbing — they're on your Partners tab with a Toft discount.", at: "Yesterday 3:10 PM" },
       ],
     },
@@ -342,7 +342,7 @@ export function seedAgentMessages(): MessageThread[] {
       replied: true,
       clientId: "dk",
       messages: [
-        { from: "them", body: "Hi James, when should I schedule my roof inspection?", at: "2d ago" },
+        { from: "them", body: "Hi Rylar, when should I schedule my roof inspection?", at: "2d ago" },
         { from: "me", body: "A professional inspection every 2–3 years is a good cadence. Summit Roofing Co. is excellent.", at: "2d ago" },
       ],
     },
@@ -356,7 +356,7 @@ export function seedAgentMessages(): MessageThread[] {
       unread: true,
       replied: false,
       lenderAlert: "3 of your clients have interest rates above 6.5%. Current market rate is 6.45%. This may be a good time to discuss refinancing.",
-      messages: [{ from: "them", body: "Hi James, just flagging that Mike Rodriguez, David Kim, and Ryan Brooks are all over 6.5%.", at: "Jun 1 3:05 PM" }],
+      messages: [{ from: "them", body: "Hi Rylar, just flagging that Mike Rodriguez, David Kim, and Ryan Brooks are all over 6.5%.", at: "Jun 1 3:05 PM" }],
     },
   ];
 }
@@ -434,30 +434,30 @@ export function seedLenderBroadcasts(): Broadcast[] {
 function seedAdmin(): AdminState {
   return {
     customers: [
-      { id: "sc", accountId: "HW-HO-00142", name: "Sarah Chen", email: "sarah@email.com", phone: "801-555-0148", role: "homeowner", plan: "Covered", status: "Covered", propertiesOrClients: 1, referrer: "Jake Mills", joined: "Mar 2019", lastActive: "Today", address: "123 Maple St, SLC UT", homeValue: 487200, rate: 4.875, balance: 300000, connectedAgent: "James Monroe", connectedLender: "Rachel Barnes", audit: [{ at: "Today 8:12 AM", actor: "Alex Rivera", action: "Trial extended +14 days" }, { at: "Mar 14, 2019", actor: "System", action: "Account created" }] },
+      { id: "sc", accountId: "HW-HO-00142", name: "Sarah Chen", email: "sarah@email.com", phone: "801-555-0148", role: "homeowner", plan: "Covered", status: "Covered", propertiesOrClients: 1, referrer: "Jake Mills", joined: "Mar 2019", lastActive: "Today", address: "123 Maple St, SLC UT", homeValue: 487200, rate: 4.875, balance: 300000, connectedAgent: "Rylar Masco", connectedLender: "Rachel Barnes", audit: [{ at: "Today 8:12 AM", actor: "Alex Rivera", action: "Trial extended +14 days" }, { at: "Mar 14, 2019", actor: "System", action: "Account created" }] },
       { id: "mr", accountId: "HW-HO-00289", name: "Mike Rodriguez", email: "mike.r@email.com", phone: "801-555-0172", role: "homeowner", plan: "Basic $9.99", status: "Trial", propertiesOrClients: 1, referrer: "Sarah Moore", joined: "May 2025", lastActive: "3 days ago", trialEnds: "in 9 days", audit: [{ at: "May 2025", actor: "System", action: "Account created" }] },
       { id: "jl", accountId: "HW-HO-00341", name: "Jennifer Liu", email: "jliu@email.com", phone: "801-555-0211", role: "homeowner", plan: "Basic $9.99", status: "Active", propertiesOrClients: 1, referrer: "—", joined: "Jan 2024", lastActive: "Yesterday", audit: [{ at: "Jan 2024", actor: "System", action: "Account created" }] },
       { id: "dk", accountId: "HW-HO-00412", name: "David Kim", email: "dkim@email.com", phone: "801-555-0188", role: "homeowner", plan: "Basic $9.99", status: "Past Due", propertiesOrClients: 1, referrer: "—", joined: "Aug 2023", lastActive: "32 days ago", audit: [{ at: "Aug 2023", actor: "System", action: "Account created" }] },
-      { id: "jm", accountId: "HW-AGT-4821", name: "James Monroe", email: "james@monroerealty.com", phone: "801-555-0199", role: "agent", plan: "Agent Pro $49", status: "Active", propertiesOrClients: 15, referrer: "Jake Mills", joined: "Feb 2019", lastActive: "Today", audit: [{ at: "Feb 2019", actor: "System", action: "Account created" }] },
+      { id: "rm", accountId: "HW-AGT-4821", name: "Rylar Masco", email: "rylar@mascorealty.com", phone: "801-555-0199", role: "agent", plan: "Agent Pro $49", status: "Active", propertiesOrClients: 15, referrer: "Jake Mills", joined: "Feb 2019", lastActive: "Today", audit: [{ at: "Feb 2019", actor: "System", action: "Account created" }] },
       { id: "lp", accountId: "HW-AGT-5103", name: "Lisa Park", email: "lisa@parkrealty.com", phone: "801-555-0401", role: "agent", plan: "Agent Starter $49", status: "Trial", propertiesOrClients: 8, referrer: "Sarah Moore", joined: "May 2025", lastActive: "2 days ago", trialEnds: "in 5 days", audit: [{ at: "May 2025", actor: "System", action: "Account created" }] },
       { id: "rb", accountId: "HW-LND-7392", name: "Rachel Barnes", email: "rachel@firstnational.com", phone: "801-555-0294", role: "lender", plan: "Lender T1 $30", status: "Active", propertiesOrClients: 15, referrer: "—", joined: "Mar 2019", lastActive: "Today", audit: [{ at: "Mar 2019", actor: "System", action: "Account created" }] },
       { id: "tw", accountId: "HW-LND-8814", name: "Tom Wilson", email: "tom@wilsonlending.com", phone: "801-555-0412", role: "lender", plan: "Lender T1 $30", status: "Cancelled", propertiesOrClients: 4, referrer: "Jake Mills", joined: "Oct 2024", lastActive: "45 days ago", audit: [{ at: "May 26", actor: "Tom Wilson", action: "Subscription cancelled" }] },
     ],
     tickets: [
-      { id: "t289", ticketId: "TKT-0289", customerId: "sc", customerName: "Sarah Chen", customerRole: "homeowner", subject: "Can't see my agent's profile", status: "Open", priority: "Urgent", assignedTo: "Unassigned", created: "2h ago", lastReply: "—", notes: "", messages: [{ from: "customer", body: "Hi, I linked my real estate agent James Monroe but I can't see his profile card on my home screen.", at: "2h ago", author: "Sarah Chen" }, { from: "admin", body: "Hi Sarah! Can you try logging out and back in, then reconnect using James's agent code?", at: "1h ago", author: "Alex Rivera" }] },
-      { id: "t288", ticketId: "TKT-0288", customerId: "jm", customerName: "James Monroe", customerRole: "agent", subject: "Billing question — double charged", status: "Open", priority: "Urgent", assignedTo: "Alex Rivera", created: "3h ago", lastReply: "1h ago", notes: "", messages: [{ from: "customer", body: "I was charged twice this month.", at: "3h ago", author: "James Monroe" }] },
+      { id: "t289", ticketId: "TKT-0289", customerId: "sc", customerName: "Sarah Chen", customerRole: "homeowner", subject: "Can't see my agent's profile", status: "Open", priority: "Urgent", assignedTo: "Unassigned", created: "2h ago", lastReply: "—", notes: "", messages: [{ from: "customer", body: "Hi, I linked my real estate agent Rylar Masco but I can't see his profile card on my home screen.", at: "2h ago", author: "Sarah Chen" }, { from: "admin", body: "Hi Sarah! Can you try logging out and back in, then reconnect using Rylar's agent code?", at: "1h ago", author: "Alex Rivera" }] },
+      { id: "t288", ticketId: "TKT-0288", customerId: "rm", customerName: "Rylar Masco", customerRole: "agent", subject: "Billing question — double charged", status: "Open", priority: "Urgent", assignedTo: "Alex Rivera", created: "3h ago", lastReply: "1h ago", notes: "", messages: [{ from: "customer", body: "I was charged twice this month.", at: "3h ago", author: "Rylar Masco" }] },
       { id: "t287", ticketId: "TKT-0287", customerId: "jl", customerName: "Jennifer Liu", customerRole: "homeowner", subject: "App crashing on maintenance tab", status: "In progress", priority: "Normal", assignedTo: "Casey Thompson", created: "1d ago", lastReply: "4h ago", notes: "Reproduced on iOS 18.", messages: [{ from: "customer", body: "The maintenance tab crashes when I open a system.", at: "1d ago", author: "Jennifer Liu" }] },
       { id: "t286", ticketId: "TKT-0286", customerId: "rb", customerName: "Rachel Barnes", customerRole: "lender", subject: "How do I export my client list?", status: "In progress", priority: "Normal", assignedTo: "Casey Thompson", created: "2d ago", lastReply: "1d ago", notes: "", messages: [{ from: "customer", body: "Where is CSV export?", at: "2d ago", author: "Rachel Barnes" }] },
       { id: "t285", ticketId: "TKT-0285", customerId: "mr", customerName: "Mike Rodriguez", customerRole: "homeowner", subject: "Wrong home value showing", status: "Resolved", priority: "Normal", assignedTo: "Alex Rivera", created: "3d ago", lastReply: "2d ago", notes: "", messages: [{ from: "customer", body: "Value looks too low.", at: "3d ago", author: "Mike Rodriguez" }] },
     ],
     referrals: [
-      { id: "ref-1", code: "JM-4821", owner: "James Monroe", kind: "Agent", conversions: 15, attributed: 18, disabled: false },
+      { id: "ref-1", code: "RM-4821", owner: "Rylar Masco", kind: "Agent", conversions: 15, attributed: 18, disabled: false },
       { id: "ref-2", code: "RB-7392", owner: "Rachel Barnes", kind: "Lender", conversions: 12, attributed: 14, disabled: false },
       { id: "ref-3", code: "HW-HH-9214", owner: "Sarah Chen household", kind: "Household", conversions: 2, attributed: 3, disabled: false },
       { id: "ref-4", code: "LP-5103", owner: "Lisa Park", kind: "Agent", conversions: 4, attributed: 6, disabled: true },
     ],
     invoices: [
-      { id: "inv-1", date: "May 28", customer: "James Monroe", type: "Agent", plan: "Agent Pro", amount: "$49.00", status: "Paid", stripeId: "in_1Abc" },
+      { id: "inv-1", date: "May 28", customer: "Rylar Masco", type: "Agent", plan: "Agent Pro", amount: "$49.00", status: "Paid", stripeId: "in_1Abc" },
       { id: "inv-2", date: "May 28", customer: "Rachel Barnes", type: "Lender", plan: "Lender T1", amount: "$30.00", status: "Paid", stripeId: "in_1Bcd" },
       { id: "inv-3", date: "May 27", customer: "David Kim", type: "Homeowner", plan: "HO Basic", amount: "$9.99", status: "Failed", stripeId: "in_1Def" },
       { id: "inv-4", date: "May 26", customer: "Lisa Park", type: "Agent", plan: "Agent Starter", amount: "$49.00", status: "Paid", stripeId: "in_1Efg" },
@@ -465,7 +465,7 @@ function seedAdmin(): AdminState {
     ],
     activity: [
       { id: "act-1", at: "Today 9:41 AM", user: "Sarah Chen", action: "Login", details: "Homeowner app login", actor: "Sarah Chen", category: "Logins" },
-      { id: "act-2", at: "Today 9:35 AM", user: "James Monroe", action: "Client linked", details: "HW-HO-00142 connected to agent", actor: "James Monroe", category: "Account Changes" },
+      { id: "act-2", at: "Today 9:35 AM", user: "Rylar Masco", action: "Client linked", details: "HW-HO-00142 connected to agent", actor: "Rylar Masco", category: "Account Changes" },
       { id: "act-3", at: "Today 8:12 AM", user: "David Kim", action: "Subscription change", details: "Basic → Trial extended +14 days", actor: "Alex Rivera (Admin)", category: "Admin Actions" },
       { id: "act-4", at: "Yesterday", user: "Rachel Barnes", action: "Inquiry", details: "Refinance inquiry submitted", actor: "Rachel Barnes", category: "Support" },
       { id: "act-5", at: "Yesterday", user: "TKT-0287", action: "Support reply", details: "Reply sent to Jennifer Liu", actor: "Casey Thompson (Admin)", category: "Support" },

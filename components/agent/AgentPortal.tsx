@@ -191,7 +191,7 @@ export function AgentPortal() {
         </nav>
         <div className="agent-sidebar-footer">
           <div className="agent-sidebar-user">
-            <div className="agent-sidebar-av">{initials(bundle.profile.full_name, "JM")}</div>
+            <div className="agent-sidebar-av">{initials(bundle.profile.full_name, "RM")}</div>
             <div>
               <div className="agent-sidebar-name">{bundle.profile.full_name}</div>
               <div className="agent-sidebar-role">{bundle.profile.company}</div>
@@ -437,8 +437,8 @@ export function AgentPortal() {
 
           {composerOpen ? (
             <BroadcastComposer
-              agentName={bundle.profile.full_name ?? "James Monroe"}
-              company={bundle.profile.company ?? "Monroe Realty Group"}
+              agentName={bundle.profile.full_name ?? "Rylar Masco"}
+              company={bundle.profile.company ?? "Masco Realty"}
               clientCount={clients.length}
               onClose={() => setComposerOpen(false)}
               onSave={(item) => {
@@ -858,7 +858,7 @@ function AgentProfile({ profile, photoRef, onSave }: { profile: AgentBundle["pro
   const [company, setCompany] = useState(profile.company ?? "");
   const [email, setEmail] = useState(profile.email ?? "");
   const [phone, setPhone] = useState(profile.phone ?? "");
-  const [website, setWebsite] = useState(profile.website ?? "monroerealty.com");
+  const [website, setWebsite] = useState(profile.website ?? "mascorealty.com");
   const [bio, setBio] = useState(profile.bio ?? "Helping families find their forever homes in the Salt Lake Valley.");
   const [color, setColor] = useState(profile.brand_color ?? "#22303E");
   const [autoAccept, setAutoAccept] = useState(profile.auto_accept ?? true);
@@ -871,7 +871,7 @@ function AgentProfile({ profile, photoRef, onSave }: { profile: AgentBundle["pro
           <div className="profile-field-title">Personal info</div>
           <div style={{ display: "flex", gap: 16, marginBottom: 16 }}>
             <div style={{ width: 80, height: 80, borderRadius: "50%", background: "#C4694A", overflow: "hidden", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>
-              {photo ? <span style={{ width: "100%", height: "100%", backgroundImage: `url(${photo})`, backgroundSize: "cover", backgroundPosition: "center" }} /> : initials(name, "JM")}
+              {photo ? <span style={{ width: "100%", height: "100%", backgroundImage: `url(${photo})`, backgroundSize: "cover", backgroundPosition: "center" }} /> : initials(name, "RM")}
             </div>
             <div>
               <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => setPhoto(String(reader.result)); reader.readAsDataURL(file); }} />

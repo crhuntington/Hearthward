@@ -1,7 +1,7 @@
 "use client";
 
 const HOMEOWNER_STOPS = [
-  { title: "Your agent, one tap away", body: "Call or message James anytime. His tips and market updates show up here too." },
+  { title: "Your agent, one tap away", body: "Call or message Rylar anytime. His tips and market updates show up here too." },
   { title: "Your home's value", body: "Equity, balance, and rate at a glance, plus the estimated value of the house." },
   { title: "What's coming up", body: "Your next tasks. Mark one done and Toft logs it with your name and time." },
   { title: "Maintenance", body: "Every system in your home, with an editable schedule and a full service history." },

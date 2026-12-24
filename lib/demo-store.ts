@@ -50,7 +50,7 @@ function seedMessages(): MessageThread[] {
       messages: [
         {
           from: "them",
-          body: "Hi James — Toft filled this in for me. Value $487,200, balance $300,000, equity $187,200, rate 4.875%. Can we talk refinance options?",
+          body: "Hi Rylar — Toft filled this in for me. Value $487,200, balance $300,000, equity $187,200, rate 4.875%. Can we talk refinance options?",
           at: "Today 9:30 AM",
         },
       ],
@@ -68,11 +68,11 @@ function seedMessages(): MessageThread[] {
       id: "msg-jl",
       name: "Jennifer Liu",
       initials: "JL",
-      preview: "Hi James, I need a licensed plumber...",
+      preview: "Hi Rylar, I need a licensed plumber...",
       type: "contractor",
       unread: false,
       messages: [
-        { from: "them", body: "Hi James, I need a licensed plumber for the water heater.", at: "Yesterday 2:44 PM" },
+        { from: "them", body: "Hi Rylar, I need a licensed plumber for the water heater.", at: "Yesterday 2:44 PM" },
         { from: "me", body: "Try Flow Pro Plumbing — they're on your Partners tab with a Toft discount.", at: "Yesterday 3:10 PM" },
       ],
     },
@@ -106,10 +106,10 @@ function seedHomeowner(): DemoState {
 
   const agent: Profile = {
     id: "demo-agent",
-    email: "james@monroerealty.com",
-    full_name: "James Monroe",
+    email: "rylar@mascorealty.com",
+    full_name: "Rylar Masco",
     role: "agent",
-    company: "Monroe Realty Group",
+    company: "Masco Realty",
     phone: "801-555-0199",
     onboarding_completed: true,
     created_at: nowISO(),
@@ -335,8 +335,8 @@ function seedHomeowner(): DemoState {
     messages: [
       {
         id: "msg-agent",
-        name: "James Monroe",
-        initials: "JM",
+        name: "Rylar Masco",
+        initials: "RM",
         preview: "Welcome to Toft — message me anytime.",
         type: "agent",
         unread: false,
@@ -466,10 +466,10 @@ function docSeed(
 function seedAgent(): DemoState {
   const profile: Profile = {
     id: "demo-agent",
-    email: "james@monroerealty.com",
-    full_name: "James Monroe",
+    email: "rylar@mascorealty.com",
+    full_name: "Rylar Masco",
     role: "agent",
-    company: "Monroe Realty Group",
+    company: "Masco Realty",
     phone: "801-555-0199",
     onboarding_completed: true,
     created_at: nowISO(),
