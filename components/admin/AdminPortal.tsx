@@ -31,6 +31,12 @@ import { signOutEverywhere } from "@/lib/data";
 type Tab = "customers" | "dashboard" | "support" | "referrals" | "billing" | "activity" | "settings" | "users";
 
 const PAGE_SIZE = 8;
+
+function isInactive30(lastActive: string) {
+  if (lastActive === "Never") return true;
+  const match = lastActive.match(/^(\d+)\s+days ago$/);
+  return Boolean(match && Number(match[1]) >= 30);
+}
 const TAB_TITLES: Record<Tab, string> = {
   customers: "Customers",
   dashboard: "Dashboard",
@@ -109,7 +115,7 @@ export function AdminPortal() {
       if (roleFilter === "Agents" && item.role !== "agent") return false;
       if (roleFilter === "Lenders" && item.role !== "lender") return false;
       if (statusFilter !== "All Statuses" && item.status !== statusFilter) return false;
-      if (inactiveOnly && !/3[0-9]|[4-9][0-9] days ago/.test(item.lastActive) && item.lastActive !== "Never") return false;
+      if (inactiveOnly && !isInactive30(item.lastActive)) return false;
       if (trialEndingOnly && !(item.status === "Trial" && (item.trialDaysLeft ?? 99) <= 7)) return false;
       return true;
     });
@@ -350,7 +356,11 @@ export function AdminPortal() {
                 </select>
                 <button type="button" className="admin-dark-btn" onClick={exportCustomers}>↓ Download CSV</button>
               </div>
-              <div className="admin-count">Showing {customers.length} of {state.customers.length} accounts</div>
+              <div className="admin-count">
+                Showing {customers.length} of {state.customers.length} accounts
+                {inactiveOnly ? " · Inactive 30+ days" : ""}
+                {trialEndingOnly ? " · Trials ending in 7 days" : ""}
+              </div>
               <div className="admin-card" style={{ overflowX: "auto" }}>
                 <table className="client-table">
                   <thead>

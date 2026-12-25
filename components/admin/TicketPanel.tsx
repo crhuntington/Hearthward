@@ -24,6 +24,14 @@ export function TicketPanel({ ticket, users, onClose, onAssign, onPriority, onRe
     setNotes(ticket.notes);
   }, [ticket]);
 
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
     <div id="admin-ticket-overlay" className="admin-detail-overlay open" onClick={onClose}>
       <div className="admin-detail-panel" onClick={(event) => event.stopPropagation()}>

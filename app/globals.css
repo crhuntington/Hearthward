@@ -734,6 +734,22 @@ button {
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 20px;
+  white-space: nowrap;
+}
+
+.client-table td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.status-active,
+.status-admin-trial,
+.status-suspended,
+.status-admin-pastdue,
+.status-cancelled,
+.type-ho,
+.type-agent,
+.type-lender {
+  white-space: nowrap;
 }
 
 .status-admin-trial,
@@ -1044,7 +1060,8 @@ button {
   }
 
   .admin-search {
-    min-width: 0;
+    min-width: 100%;
+    flex-basis: 100%;
   }
 
   .admin-sidebar-footer {

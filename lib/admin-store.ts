@@ -1,7 +1,7 @@
 import { createId } from "@/lib/ids";
 import type { Home, Profile } from "@/lib/types";
 
-export const ADMIN_SCHEMA_VERSION = 3;
+export const ADMIN_SCHEMA_VERSION = 4;
 const STORE_KEY = "toft.portal.extras.v1";
 
 export type AdminRole = "homeowner" | "agent" | "lender";
@@ -468,7 +468,7 @@ export function seedAdmin(): AdminState {
         priority: "High",
         assignedTo: "Unassigned",
         created: "2h ago",
-        lastReply: "—",
+        lastReply: "1h ago",
         notes: "",
         messages: [
           { from: "customer", body: "Hi, I linked my real estate agent Rylar Masco but I can't see his profile card on my home screen. It just shows a placeholder. Can you help?", at: "2h ago", author: "Sarah Chen" },

@@ -41,6 +41,14 @@ export function CustomerDrawer({ customer, tickets, onClose, onSave, onAction, o
     setConfirmDelete(false);
   }, [customer]);
 
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const setupDone = completedSetupCount(customer);
   const showSetup = customer.status === "Setting Up";
   const showSubscription = customer.status === "Trial" || customer.status === "Active" || customer.status === "Covered" || customer.status === "Past Due";
