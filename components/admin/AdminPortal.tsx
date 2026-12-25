@@ -285,7 +285,7 @@ export function AdminPortal() {
         </div>
         <nav className="admin-nav">
           {(Object.keys(TAB_TITLES) as Tab[]).map((id) => (
-            <button key={id} type="button" className={`admin-nav-item ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
+            <button key={id} type="button" className={`admin-nav-item ${tab === id ? "active" : ""}`} onClick={() => { setTab(id); if (id === "customers") { setInactiveOnly(false); setTrialEndingOnly(false); } }}>
               <NavIcon tab={id} />
               {TAB_TITLES[id]}
               {id === "support" ? <span className="admin-nav-badge">{openTickets}</span> : null}
