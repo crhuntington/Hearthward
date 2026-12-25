@@ -600,7 +600,7 @@ function AgentCard({ bundle, onOpen, onReload }: { bundle: HomeownerBundle; onOp
         <div className="card">
           <button type="button" onClick={onOpen} style={{ width: "100%", background: "transparent", border: "none", textAlign: "left" }}>
             <div className="contact-header">
-              <div className="contact-av">{initials(bundle.agent.full_name, "JM")}</div>
+              <div className="contact-av">{initials(bundle.agent.full_name, "RM")}</div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: "#22303E" }}>{bundle.agent.full_name}</div>
                 <div style={{ fontSize: 11, color: "#8C8478", marginTop: 1 }}>
@@ -1404,11 +1404,11 @@ function AgentProfileView({ agent, onBack }: { agent: HomeownerBundle["agent"]; 
         </button>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div className="contact-av" style={{ width: 46, height: 46, fontSize: 14 }}>
-            {initials(agent?.full_name, "JM")}
+            {initials(agent?.full_name, "RM")}
           </div>
           <div>
-            <div style={{ color: "#fff", fontSize: 16, fontWeight: 600 }}>{agent?.full_name ?? "James Monroe"}</div>
-            <div style={{ color: "rgba(255,255,255,.6)", fontSize: 12, marginTop: 2 }}>{agent?.company ?? "Monroe Realty Group"}</div>
+            <div style={{ color: "#fff", fontSize: 16, fontWeight: 600 }}>{agent?.full_name ?? "Rylar Masco"}</div>
+            <div style={{ color: "rgba(255,255,255,.6)", fontSize: 12, marginTop: 2 }}>{agent?.company ?? "Masco Realty"}</div>
           </div>
         </div>
       </div>
@@ -1420,12 +1420,12 @@ function AgentProfileView({ agent, onBack }: { agent: HomeownerBundle["agent"]; 
         </div>
         <div className="info-row">
           <span className="info-label">Email</span>
-          <span className="info-val">{agent?.email ?? "james@monroerealty.com"}</span>
+          <span className="info-val">{agent?.email ?? "rylar@mascorealty.com"}</span>
         </div>
         <div className="info-row">
           <span className="info-label">Website</span>
           <span className="info-val" style={{ color: "#C4694A" }}>
-            monroerealty.com
+            mascorealty.com
           </span>
         </div>
       </div>
@@ -1436,10 +1436,10 @@ function AgentProfileView({ agent, onBack }: { agent: HomeownerBundle["agent"]; 
         <a className="pill-btn" href={`sms:${agent?.phone ?? "8015550182"}`}>
           Text
         </a>
-        <a className="pill-btn" href={`mailto:${agent?.email ?? "james@monroerealty.com"}`}>
+        <a className="pill-btn" href={`mailto:${agent?.email ?? "rylar@mascorealty.com"}`}>
           Email
         </a>
-        <a className="pill-btn" href="https://monroerealty.com" target="_blank" rel="noreferrer">
+        <a className="pill-btn" href="https://mascorealty.com" target="_blank" rel="noreferrer">
           Website
         </a>
       </div>

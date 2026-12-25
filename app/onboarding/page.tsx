@@ -140,17 +140,17 @@ function HomeownerOnboarding({ profile }: { profile: Profile }) {
         <section>
           <div style={{ display: "grid", justifyItems: "center", textAlign: "center", gap: 12, marginTop: 24 }}>
             <div className="avatar lg" style={{ width: 76, height: 76, fontSize: 24 }}>
-              JM
+              RM
             </div>
             <span className="badge bo">From your agent</span>
-            <h2 style={{ fontSize: 24 }}>James Monroe set up Toft for your new home</h2>
-            <p style={{ color: "#6E675D" }}>Maintenance reminders, your home&apos;s value, and trusted local pros in one place. Free while you&apos;re connected to James.</p>
+            <h2 style={{ fontSize: 24 }}>Rylar Masco set up Toft for your new home</h2>
+            <p style={{ color: "#6E675D" }}>Maintenance reminders, your home&apos;s value, and trusted local pros in one place. Free while you&apos;re connected to Rylar.</p>
           </div>
           <div className="card" style={{ marginTop: 16, padding: 14, display: "flex", gap: 12, alignItems: "center" }}>
-            <div className="avatar">JM</div>
+            <div className="avatar">RM</div>
             <div>
-              <b>James Monroe</b>
-              <div style={{ fontSize: 12, color: "#6E675D" }}>Monroe Realty Group · Salt Lake City, UT</div>
+              <b>Rylar Masco</b>
+              <div style={{ fontSize: 12, color: "#6E675D" }}>Masco Realty · Salt Lake City, UT</div>
             </div>
           </div>
           <Field label="Full name" value={fullName} onChange={setFullName} />
@@ -265,7 +265,7 @@ function AgentOnboarding({ profile }: { profile: Profile }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [tier, setTier] = useState("Growth");
-  const [company, setCompany] = useState(profile.company ?? "Monroe Realty Group");
+  const [company, setCompany] = useState(profile.company ?? "Masco Realty");
   const [license, setLicense] = useState("");
   const [fullName, setFullName] = useState(profile.full_name ?? "");
   const [phone, setPhone] = useState(profile.phone ?? "");
@@ -338,7 +338,7 @@ function AgentOnboarding({ profile }: { profile: Profile }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photo} alt="Profile" style={{ width: 76, height: 76, borderRadius: "50%", objectFit: "cover" }} />
             ) : (
-              <div className="avatar lg">JM</div>
+              <div className="avatar lg">RM</div>
             )}
             <input
               type="file"

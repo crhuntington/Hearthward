@@ -538,8 +538,8 @@ async function loadHomeownerMessages(
     return [
       {
         id: "msg-agent",
-        name: "James Monroe",
-        initials: "JM",
+        name: "Rylar Masco",
+        initials: "RM",
         preview: String(mine[mine.length - 1]?.body ?? ""),
         type: "agent",
         unread: false,
@@ -2007,10 +2007,10 @@ export async function setAgentConnected(connected: boolean, toftId?: string) {
       agent: connected
         ? state.agent ?? {
             id: "demo-agent",
-            email: "james@monroerealty.com",
-            full_name: "James Monroe",
+            email: "rylar@mascorealty.com",
+            full_name: "Rylar Masco",
             role: "agent",
-            company: "Monroe Realty Group",
+            company: "Masco Realty",
             phone: "801-555-0199",
             onboarding_completed: true,
             created_at: new Date().toISOString(),
@@ -2257,7 +2257,7 @@ export async function sendAgentMessage(body: string, kind: "agent" | "lender" | 
   if (!text) return;
   const bundle = await loadHomeownerBundle();
   const recipientName =
-    kind === "lender" || kind === "refi" ? bundle.lender?.name ?? "Rachel Barnes" : bundle.agent?.full_name ?? "James Monroe";
+    kind === "lender" || kind === "refi" ? bundle.lender?.name ?? "Rachel Barnes" : bundle.agent?.full_name ?? "Rylar Masco";
   const threadId = kind === "lender" || kind === "refi" ? "msg-lender" : "msg-agent";
 
   if (isDemoSession()) {
@@ -2322,7 +2322,7 @@ export async function sendAgentMessage(body: string, kind: "agent" | "lender" | 
         : {
             id: threadId,
             name: recipientName,
-            initials: "JM",
+            initials: "RM",
             preview: text,
             type: kind,
             unread: false,

@@ -190,7 +190,7 @@ export function HomeownerApp() {
               marketRate={bundle.marketRate}
               marketRatePrev={bundle.marketRatePrev}
               marketRateAsOf={bundle.marketRateAsOf}
-              agentName={bundle.agent?.full_name ?? "James Monroe"}
+              agentName={bundle.agent?.full_name ?? "Rylar Masco"}
               lenderName={bundle.lender?.name ?? "Rachel Barnes"}
               onSave={reload}
               onSheet={setSheet}
@@ -286,7 +286,7 @@ export function HomeownerApp() {
       ) : null}
       {sheet?.kind === "strategize" ? (
         <MessageSheet
-          name={bundle.agent?.full_name ?? "James Monroe"}
+          name={bundle.agent?.full_name ?? "Rylar Masco"}
           kind="strategize"
           defaultText="I'd like help prioritizing upgrades and next steps for my home."
           onClose={() => setSheet(null)}
@@ -371,7 +371,7 @@ function HomeTab({
           </div>
           <div className="agent-card-body">
             <div className="agent-row">
-              <div className="avatar agent-av">{initials(bundleAgent.full_name, "JM")}</div>
+              <div className="avatar agent-av">{initials(bundleAgent.full_name, "RM")}</div>
               <div>
                 <div className="agent-name">{bundleAgent.full_name}</div>
                 <div className="agent-meta">{bundleAgent.company}</div>
@@ -424,7 +424,7 @@ function HomeTab({
       {posts.map((post) => (
         <div className="agent-post" key={post.id}>
           <div className="avatar" style={{ width: 30, height: 30, fontSize: 11, flexShrink: 0 }}>
-            {initials(bundleAgent?.full_name, "JM")}
+            {initials(bundleAgent?.full_name, "RM")}
           </div>
           <div>
             <div className="post-text">{post.text}</div>
