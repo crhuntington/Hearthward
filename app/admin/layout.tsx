@@ -9,7 +9,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {() => (
         <div className="toft-app-frame">
           <DemoBanner />
-          {children}
+          <div className="admin-frame-body">{children}</div>
         </div>
       )}
     </AuthGate>

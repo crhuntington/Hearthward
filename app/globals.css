@@ -322,9 +322,7 @@ button {
   }
 
   .agent-sidebar-user,
-  .lender-sidebar-footer > div:first-child,
-  .admin-sidebar-footer > div:first-child,
-  .admin-sidebar-footer > span {
+  .lender-sidebar-footer > div:first-child {
     display: none;
   }
 
@@ -471,4 +469,607 @@ button {
 
 .tour-dots i.on {
   background: #c4694a;
+}
+
+.admin-frame-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.admin-frame-body .admin-portal {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.admin-portal button,
+.admin-detail-overlay button,
+.admin-modal-card button,
+.admin-notif-pop button {
+  min-height: 0;
+}
+
+.admin-sidebar-footer {
+  padding: 16px 20px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.admin-ar-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #c4694a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.admin-switch-portal .sl {
+  color: rgba(255, 255, 255, 0.45);
+  padding: 4px 0 6px !important;
+}
+
+.admin-switch-portal .portal-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.admin-switch-portal .portal-switch button {
+  background: rgba(255, 255, 255, 0.07);
+  border: 0.5px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.7);
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.admin-switch-portal .portal-switch button.sel {
+  background: rgba(196, 105, 74, 0.25);
+  color: #fff;
+}
+
+.admin-signout {
+  margin-top: 10px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.07);
+  border: 0.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  padding: 7px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-notif-wrap {
+  position: relative;
+}
+
+.admin-notif-pop {
+  position: absolute;
+  right: 0;
+  top: 44px;
+  width: 280px;
+  background: #fff;
+  border: 0.5px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+  padding: 12px;
+  z-index: 40;
+}
+
+.admin-notif-item {
+  padding: 8px 0;
+  border-top: 0.5px solid rgba(0, 0, 0, 0.06);
+  font-size: 12px;
+}
+
+.admin-filter-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.admin-search,
+.admin-select {
+  background: #fff;
+  border: 0.5px solid rgba(0, 0, 0, 0.12);
+  border-radius: 9px;
+  padding: 0 12px;
+  height: 38px;
+  font-size: 13px;
+  color: #22303e;
+  outline: none;
+}
+
+.admin-search {
+  flex: 1;
+  min-width: 200px;
+}
+
+.admin-dark-btn {
+  background: #22303e;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0 16px;
+  height: 38px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.admin-count {
+  font-size: 12px;
+  color: #8c8478;
+  margin-bottom: 10px;
+}
+
+.admin-pagination {
+  padding: 12px 20px;
+  border-top: 0.5px solid rgba(0, 0, 0, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #8c8478;
+}
+
+.admin-pagination button {
+  background: #f4f2ee;
+  border: 0.5px solid rgba(0, 0, 0, 0.1);
+  border-radius: 7px;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: #3d4b5c;
+  cursor: pointer;
+}
+
+.admin-pagination button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.admin-mrr-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 140px;
+  padding: 20px;
+}
+
+.admin-mrr-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.admin-mrr-bar {
+  border-radius: 4px 4px 0 0;
+  width: 100%;
+}
+
+.admin-mrr-month {
+  font-size: 10px;
+  color: #8c8478;
+}
+
+.admin-mrr-value {
+  font-size: 10px;
+  color: #22303e;
+}
+
+.admin-risk-list {
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-risk-list > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #3d4b5c;
+}
+
+.admin-settings-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #3d4b5c;
+  margin-bottom: 14px;
+}
+
+.admin-settings-input {
+  display: block;
+  margin-top: 6px;
+  background: #f7f4ef;
+  border: 0.5px solid rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  padding: 0 12px;
+  height: 36px;
+  width: 120px;
+  font-size: 13px;
+  color: #22303e;
+}
+
+.admin-perms {
+  padding: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.admin-perm-list {
+  font-size: 12px;
+  color: #3d4b5c;
+  line-height: 1.9;
+}
+
+.status-setup {
+  background: #e6f1fb;
+  color: #185fa5;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.client-table td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.status-active,
+.status-admin-trial,
+.status-suspended,
+.status-admin-pastdue,
+.status-cancelled,
+.type-ho,
+.type-agent,
+.type-lender {
+  white-space: nowrap;
+}
+
+.status-admin-trial,
+.status-suspended {
+  background: #faeeda;
+  color: #854f0b;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+.status-admin-pastdue {
+  background: #f7f4ef;
+  color: #993c1d;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+.adp-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.adp-account-id {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 0.05em;
+}
+
+.adp-role-pill {
+  background: #fff;
+  color: #22303e;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+.adp-name {
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.adp-email {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.adp-setup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adp-setup-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #22303e;
+}
+
+.adp-setup-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid #cfc8bc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.adp-setup-dot.done {
+  background: #3b6d11;
+  border-color: #3b6d11;
+}
+
+.adp-stalled {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #993c1d;
+}
+
+.adp-resend,
+.adp-save {
+  margin-top: 12px;
+  background: #c4694a;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adp-save {
+  width: 100%;
+  padding: 12px;
+  font-size: 14px;
+  border-radius: 9px;
+}
+
+.adp-security-actions,
+.adp-trial-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.adp-muted-btn {
+  background: #f4f2ee;
+  border: 0.5px solid rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #3d4b5c;
+  cursor: pointer;
+}
+
+.adp-security-actions .adp-muted-btn:first-child {
+  background: #f8ece7;
+  color: #c4694a;
+  border-color: transparent;
+}
+
+.adp-muted-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.adp-temp-box {
+  margin-top: 12px;
+  background: #fafaf8;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.adp-trial-actions button {
+  background: #e6f1fb;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #185fa5;
+  cursor: pointer;
+}
+
+.adp-trial-actions button.cancel {
+  background: #f7f4ef;
+  color: #993c1d;
+}
+
+.adp-ticket-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border: none;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.adp-history-row {
+  font-size: 12px;
+  color: #3d4b5c;
+  padding: 6px 0;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
+}
+
+.adp-danger {
+  padding: 16px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adp-suspend {
+  width: 100%;
+  background: #faeeda;
+  color: #854f0b;
+  border: none;
+  border-radius: 9px;
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adp-delete {
+  width: 100%;
+  background: #f4f2ee;
+  color: #993c1d;
+  border: none;
+  border-radius: 9px;
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adp-delete-confirm {
+  background: #fafaf8;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+  color: #22303e;
+}
+
+.adp-ticket-toolbar {
+  padding: 12px 24px;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.07);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.adp-priority-btn {
+  background: #f7f4ef;
+  border: 0.5px solid rgba(0, 0, 0, 0.1);
+  border-radius: 20px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #3d4b5c;
+  cursor: pointer;
+}
+
+.adp-priority-btn.sel.high {
+  color: #993c1d;
+  font-weight: 600;
+  border-color: transparent;
+}
+
+.adp-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 24px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.adp-reply,
+.adp-notes {
+  padding: 14px 24px;
+  border-top: 0.5px solid rgba(0, 0, 0, 0.07);
+}
+
+.adp-notes {
+  background: #fafaf8;
+}
+
+.adp-textarea {
+  width: 100%;
+  background: #f7f4ef;
+  border: 0.5px solid rgba(0, 0, 0, 0.1);
+  border-radius: 9px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #22303e;
+  outline: none;
+  resize: none;
+  height: 80px;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+
+.adp-resolve-send {
+  background: #eaf3de;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #3b6d11;
+  cursor: pointer;
+}
+
+.admin-modal-card {
+  max-width: 420px;
+}
+
+@media (max-width: 899px) {
+  .admin-perms,
+  .admin-three-col {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-search {
+    min-width: 100%;
+    flex-basis: 100%;
+  }
+
+  .admin-sidebar-footer {
+    display: block;
+  }
+
+  .admin-switch-portal,
+  .admin-sidebar-user {
+    display: flex;
+  }
 }
