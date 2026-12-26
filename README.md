@@ -31,7 +31,7 @@ Home-screen icons live in `public/icons/` (`icon-192.png`, `icon-512.png`, maska
 cp .env.example .env.local
 ```
 
-3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `002_full_app_schema.sql`, `003_properties_shared_access.sql`, `004_homeowner_parity.sql`, `005_portal_parity.sql`, and `006_phase1_auth_security.sql`, in the SQL editor.
+3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `002_full_app_schema.sql`, `003_properties_shared_access.sql`, `004_homeowner_parity.sql`, `005_portal_parity.sql`, `006_phase1_auth_security.sql`, and `007_phase2_admin_accounts.sql`, in the SQL editor.
 4. In Supabase Auth, enable Email provider. For the fastest local loop, you can disable email confirmation.
 5. Paste the project URL and anon key into `.env.local`.
 6. Install and run:
@@ -52,7 +52,7 @@ Open [http://localhost:3000](http://localhost:3000). If the keys are missing, us
 
 ## Database migration
 
-The schema lives in `supabase/migrations/001_initial_schema.sql` through `006_phase1_auth_security.sql`. All six files are idempotent. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. `003` adds multi-property fields, shared access members, document vault metadata, and system service logs. `004` adds homeowner parity columns such as document file payloads, task schedule fields, history events, household memberships, and onboarding profile fields. `005` adds the admin role and portal state. `006` adds setup/password columns, blocks public admin sign-up, and prevents clients from changing `profiles.role`. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
+The schema lives in `supabase/migrations/001_initial_schema.sql` through `007_phase2_admin_accounts.sql`. All seven files are idempotent. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. `003` adds multi-property fields, shared access members, document vault metadata, and system service logs. `004` adds homeowner parity columns such as document file payloads, task schedule fields, history events, household memberships, and onboarding profile fields. `005` adds the admin role and portal state. `006` adds setup/password columns, blocks public admin sign-up, and prevents clients from changing `profiles.role`. `007` adds admin account fields, `admin_roles`, and an immutable `audit_log`. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
 
 - `profiles`
 - `homes`
@@ -72,7 +72,7 @@ A trigger creates a `profiles` row when a user signs up. Invite preview and acce
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | For real accounts | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | For real accounts | Browser-safe anon key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Optional for MVP | Server-only key reserved for future admin work |
+| `SUPABASE_SERVICE_ROLE_KEY` | Required for live admin actions | Server-only key for invites, bans, and account mutations |
 | `NEXT_PUBLIC_APP_URL` | Recommended | Public app URL, e.g. `https://toft.onrender.com` |
 | `AUTH_EMAIL_SENDER` | Optional | Public support address shown in login help. Defaults to `operations@hholdingsllc.com`. |
 

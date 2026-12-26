@@ -1,7 +1,8 @@
 import { createId } from "@/lib/ids";
+import { AA_STEPS, setupLabelsForAdminRole, toSafeCsv } from "@/lib/admin-setup";
 import type { Home, Profile } from "@/lib/types";
 
-export const ADMIN_SCHEMA_VERSION = 4;
+export const ADMIN_SCHEMA_VERSION = 5;
 const STORE_KEY = "toft.portal.extras.v1";
 
 export type AdminRole = "homeowner" | "agent" | "lender";
@@ -58,6 +59,7 @@ export type AdminCustomer = {
   signedInDevices: number;
   setupSteps: AdminSetupStep[];
   stalledDays?: number | null;
+  deletedAt?: string | null;
   source?: "seed" | "supabase";
   audit: AdminAuditEntry[];
 };
@@ -163,24 +165,13 @@ export const PLAN_OPTIONS: Record<AdminRole, string[]> = {
   lender: ["Lender T1 $30", "Lender T2 $40", "Lender T3 $50", "Trial", "Paused", "Cancelled"],
 };
 
-export const HOMEOWNER_SETUP_STEPS = [
-  "Invite sent",
-  "Email verified",
-  "Password created",
-  "Home added",
-  "Agent or lender connected",
-] as const;
-
-export const PARTNER_SETUP_STEPS = [
-  "Invite sent",
-  "Email verified",
-  "Password created",
-  "Profile completed",
-  "First client connected",
-] as const;
+export const HOMEOWNER_SETUP_STEPS = AA_STEPS.Homeowner;
+export const AGENT_SETUP_STEPS = AA_STEPS.Agent;
+export const LENDER_SETUP_STEPS = AA_STEPS.Lender;
+export const PARTNER_SETUP_STEPS = AA_STEPS.Agent;
 
 export function setupLabelsForRole(role: AdminRole): readonly string[] {
-  return role === "homeowner" ? HOMEOWNER_SETUP_STEPS : PARTNER_SETUP_STEPS;
+  return setupLabelsForAdminRole(role);
 }
 
 export function defaultSetupSteps(role: AdminRole, doneCount = 0): AdminSetupStep[] {
@@ -258,6 +249,48 @@ export function seedAdmin(): AdminState {
         setupSteps: defaultSetupSteps("homeowner", 1),
         stalledDays: 4,
         audit: [{ at: "4 days ago", actor: "System", action: "Account created" }],
+      }),
+      customer({
+        id: "mr2",
+        accountId: "HW-AGT-5230",
+        name: "Marcus Reed",
+        email: "marcus@example.com",
+        phone: "(801) 555-0193",
+        role: "agent",
+        plan: "Agent Essentials",
+        status: "Setting Up",
+        propertiesOrClients: 0,
+        referrer: "Jake Mills",
+        joined: "2 days ago",
+        lastActive: "Yesterday",
+        brokerage: "Reed Realty",
+        passwordSet: true,
+        twoFactorEnabled: false,
+        signedInDevices: 1,
+        setupSteps: defaultSetupSteps("agent", 3),
+        stalledDays: 1,
+        audit: [{ at: "2 days ago", actor: "System", action: "Account created" }],
+      }),
+      customer({
+        id: "pn",
+        accountId: "HW-LND-9021",
+        name: "Priya Nair",
+        email: "priya@example.com",
+        phone: "(801) 555-0129",
+        role: "lender",
+        plan: "Lender T1",
+        status: "Setting Up",
+        propertiesOrClients: 0,
+        referrer: "Unattributed",
+        joined: "Today",
+        lastActive: "Today",
+        company: "Nair Lending",
+        passwordSet: false,
+        twoFactorEnabled: false,
+        signedInDevices: 0,
+        setupSteps: defaultSetupSteps("lender", 2),
+        stalledDays: 0,
+        audit: [{ at: "Today", actor: "System", action: "Account created" }],
       }),
       customer({
         id: "sc",
@@ -638,10 +671,10 @@ export function mapProfileToCustomer(profile: Profile, home: Home | null, agentN
     email: profile.email || "",
     phone: profile.phone || "—",
     role,
-    plan: role === "homeowner" ? "Homeowner Basic $9.99" : role === "agent" ? "Agent Starter $49" : "Lender T1 $30",
-    status,
+    plan: profile.plan || (role === "homeowner" ? "Homeowner Basic" : role === "agent" ? "Agent Essentials" : "Lender T1"),
+    status: (profile.status as AdminCustomerStatus) || status,
     propertiesOrClients: home ? 1 : 0,
-    referrer: "Unattributed",
+    referrer: profile.referrer || "Unattributed",
     joined: new Date(profile.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
     lastActive: "Unknown",
     address,
@@ -658,8 +691,9 @@ export function mapProfileToCustomer(profile: Profile, home: Home | null, agentN
     passwordSet: true,
     twoFactorEnabled: Boolean(profile.two_factor_enabled),
     signedInDevices: 1,
-    setupSteps: defaultSetupSteps(role, status === "Setting Up" ? Math.min(setupDone, 4) : 5),
+    setupSteps: defaultSetupSteps(role, profile.setup_step ?? (status === "Setting Up" ? Math.min(setupDone, 4) : 5)),
     stalledDays: status === "Setting Up" ? 0 : null,
+    deletedAt: profile.deleted_at ?? null,
     source: "supabase",
     audit: [{ at: "Just now", actor: "System", action: "Loaded from live account" }],
   };
@@ -676,10 +710,7 @@ export function downloadFile(filename: string, contents: string, mime = "text/pl
 }
 
 export function toCsv(rows: Record<string, string | number | null | undefined>[]) {
-  if (!rows.length) return "";
-  const headers = Object.keys(rows[0]);
-  const escape = (value: string | number | null | undefined) => `"${String(value ?? "").replace(/"/g, '""')}"`;
-  return [headers.join(","), ...rows.map((row) => headers.map((key) => escape(row[key])).join(","))].join("\n");
+  return toSafeCsv(rows);
 }
 
 export function nextAccountId(role: AdminRole, existing: AdminCustomer[]): string {

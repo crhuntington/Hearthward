@@ -21,5 +21,7 @@ export async function GET(request: Request) {
       full_name: auth.profile.full_name,
       role: auth.profile.role,
     },
+    adminRole: auth.adminRole,
+    isSuperAdmin: auth.isSuperAdmin,
   });
 }

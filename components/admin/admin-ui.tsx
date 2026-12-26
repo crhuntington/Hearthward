@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { initials } from "@/lib/money";
 import type { AdminCustomerStatus, AdminRole } from "@/lib/admin-store";
 import { roleLabel } from "@/lib/admin-store";
@@ -90,16 +91,27 @@ export function ModalShell({
   onClose: () => void;
   children: ReactNode;
 }) {
-  return (
-    <div className="install-modal" onClick={onClose}>
-      <div className="install-card admin-modal-card" onClick={(event) => event.stopPropagation()}>
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  if (!mounted) return null;
+  return createPortal(
+    <div className="aa-modal-bg open install-modal" onClick={onClose}>
+      <div className="aa-modal install-card admin-modal-card" onClick={(event) => event.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <h2 style={{ fontSize: 18, color: "#22303E" }}>{title}</h2>
           <button type="button" className="adp-close" style={{ background: "#F4F2EE", color: "#22303E" }} onClick={onClose}>✕</button>
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

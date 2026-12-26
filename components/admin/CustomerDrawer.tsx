@@ -8,27 +8,48 @@ import {
   type AdminCustomer,
   type AdminTicket,
 } from "@/lib/admin-store";
-import { HeaderRolePill, StatusPill, moneyLabel } from "@/components/admin/admin-ui";
+import { HeaderRolePill, StatusPill } from "@/components/admin/admin-ui";
+
+type ModalKind = "reset" | "temp" | "signout" | "tfa" | "suspend" | "delete" | "edit" | null;
 
 type Props = {
   customer: AdminCustomer;
   tickets: AdminTicket[];
+  history: { at: string; actor: string; action: string }[];
+  isSuperAdmin: boolean;
   onClose: () => void;
-  onSave: (patch: Pick<AdminCustomer, "name" | "email" | "phone" | "plan" | "referrer">, changes: string[]) => void;
-  onAction: (action: string, patch?: Partial<AdminCustomer>) => void;
+  onSave: (patch: Pick<AdminCustomer, "name" | "email" | "phone" | "plan" | "referrer" | "status">, changes: string[]) => void;
+  onAction: (action: string, patch?: Partial<AdminCustomer>, extra?: Record<string, string>) => Promise<string | void> | string | void;
   onOpenTicket: (ticketId: string) => void;
+  onViewBilling: () => void;
   onDelete: () => void;
+  onRestore?: () => void;
 };
 
-export function CustomerDrawer({ customer, tickets, onClose, onSave, onAction, onOpenTicket, onDelete }: Props) {
+export function CustomerDrawer({
+  customer,
+  tickets,
+  history,
+  isSuperAdmin,
+  onClose,
+  onSave,
+  onAction,
+  onOpenTicket,
+  onViewBilling,
+  onDelete,
+  onRestore,
+}: Props) {
   const [name, setName] = useState(customer.name);
   const [email, setEmail] = useState(customer.email);
   const [phone, setPhone] = useState(customer.phone);
   const [plan, setPlan] = useState(customer.plan);
   const [referrer, setReferrer] = useState(customer.referrer);
-  const [tempOpen, setTempOpen] = useState(false);
-  const [tempPassword, setTempPassword] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [status, setStatus] = useState(customer.status);
+  const [modal, setModal] = useState<ModalKind>(null);
+  const [reason, setReason] = useState("");
+  const [confirmText, setConfirmText] = useState("");
+  const [error, setError] = useState("");
+  const [tempPassword, setTempPassword] = useState<string | null>(null);
 
   useEffect(() => {
     setName(customer.name);
@@ -36,24 +57,30 @@ export function CustomerDrawer({ customer, tickets, onClose, onSave, onAction, o
     setPhone(customer.phone);
     setPlan(customer.plan);
     setReferrer(customer.referrer);
-    setTempOpen(false);
-    setTempPassword("");
-    setConfirmDelete(false);
+    setStatus(customer.status);
+    setModal(null);
+    setReason("");
+    setConfirmText("");
+    setError("");
+    setTempPassword(null);
   }, [customer]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        if (modal) setModal(null);
+        else onClose();
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [modal, onClose]);
 
   const setupDone = completedSetupCount(customer);
-  const showSetup = customer.status === "Setting Up";
-  const showSubscription = customer.status === "Trial" || customer.status === "Active" || customer.status === "Covered" || customer.status === "Past Due";
-  const equity = Math.max(0, (customer.homeValue ?? 0) - (customer.balance ?? 0));
+  const hasPassword = setupDone >= 3 || customer.passwordSet;
   const relatedTickets = tickets.filter((ticket) => ticket.customerId === customer.id);
+  const deleted = Boolean(customer.deletedAt);
+  const suspended = customer.status === "Suspended";
 
   function saveChanges() {
     const changes: string[] = [];
@@ -62,161 +89,158 @@ export function CustomerDrawer({ customer, tickets, onClose, onSave, onAction, o
     if (phone !== customer.phone) changes.push(`Phone changed to ${phone}`);
     if (plan !== customer.plan) changes.push(`Plan changed to ${plan}`);
     if (referrer !== customer.referrer) changes.push(`Referrer changed to ${referrer}`);
-    onSave({ name, email, phone, plan, referrer }, changes);
+    if (status !== customer.status) changes.push(`Status changed to ${status}`);
+    onSave({ name, email, phone, plan, referrer, status }, changes);
+    setModal(null);
+  }
+
+  async function submitModal() {
+    setError("");
+    if (modal === "temp") {
+      if (!reason.trim()) {
+        setError("Add a reason for the log.");
+        return;
+      }
+      const result = await onAction("Temporary password", { passwordSet: true, signedInDevices: 0 }, { reason: reason.trim() });
+      if (typeof result === "string") setTempPassword(result);
+      setModal(null);
+      return;
+    }
+    if (modal === "tfa") {
+      if (!reason.trim()) {
+        setError("Add how you verified them.");
+        return;
+      }
+      await onAction("2FA reset", { twoFactorEnabled: false }, { verification_method: reason.trim() });
+      setModal(null);
+      return;
+    }
+    if (modal === "delete") {
+      if (confirmText.trim() !== "DELETE") {
+        setError("Type DELETE to confirm.");
+        return;
+      }
+      onDelete();
+      setModal(null);
+      return;
+    }
+    if (modal === "reset") {
+      await onAction("Password reset link sent");
+      setModal(null);
+      return;
+    }
+    if (modal === "signout") {
+      await onAction("Signed out all devices", { signedInDevices: 0 });
+      setModal(null);
+      return;
+    }
+    if (modal === "suspend") {
+      await onAction(suspended ? "Account reactivated" : "Account suspended", { status: suspended ? "Active" : "Suspended" });
+      setModal(null);
+    }
   }
 
   return (
     <div id="admin-customer-overlay" className="admin-detail-overlay open" onClick={onClose}>
-      <div className="admin-detail-panel" onClick={(event) => event.stopPropagation()}>
+      <div className="admin-detail-panel" id="aa-panel" role="dialog" aria-label="Account details" onClick={(event) => event.stopPropagation()}>
         <div className="adp-header">
-          <div>
-            <div className="adp-meta-row">
-              <span className="adp-account-id">{customer.accountId}</span>
-              <HeaderRolePill role={customer.role} />
-              <StatusPill status={customer.status} />
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div className="client-av" style={{ width: 44, height: 44, fontSize: 14, background: "#C4694A" }}>
+              {customer.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}
             </div>
-            <div className="adp-name">{customer.name}</div>
-            <div className="adp-email">{customer.email}</div>
+            <div>
+              <div className="adp-meta-row">
+                <span className="adp-account-id">{customer.accountId}</span>
+                <HeaderRolePill role={customer.role} />
+                <StatusPill status={customer.status} />
+              </div>
+              <div className="adp-name">{customer.name}</div>
+              <div className="adp-email">{customer.email} · {customer.plan}</div>
+            </div>
           </div>
           <button type="button" className="adp-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
 
-        {showSetup ? (
-          <div className="adp-section">
-            <div className="adp-section-title">ACCOUNT SETUP · {setupDone} OF 5</div>
-            <div className="adp-setup-list">
-              {customer.setupSteps.map((step) => (
-                <div key={step.label} className="adp-setup-row">
-                  <span className={`adp-setup-dot ${step.done ? "done" : ""}`}>{step.done ? "✓" : ""}</span>
-                  <span>{step.label}</span>
-                </div>
-              ))}
-            </div>
-            {customer.stalledDays ? (
-              <div className="adp-stalled">No progress in {customer.stalledDays} days</div>
-            ) : null}
-            <button type="button" className="adp-resend" onClick={() => onAction("Invite resent")}>Resend invite</button>
+        <div className="adp-section">
+          <div className="adp-section-title">ACCOUNT SETUP · {setupDone} OF 5</div>
+          <div className="adp-setup-list">
+            {customer.setupSteps.map((step) => (
+              <div key={step.label} className="aa-step">
+                <span className={`aa-dot ${step.done ? "ok" : ""}`}>{step.done ? "✓" : ""}</span>
+                <span style={step.done ? undefined : { color: "#6F685E" }}>{step.label}</span>
+              </div>
+            ))}
           </div>
-        ) : null}
+          {customer.status === "Setting Up" && (customer.stalledDays ?? 0) >= 3 ? (
+            <div className="aa-sub aa-stuck" style={{ marginTop: 6 }}>Stuck {customer.stalledDays} days · No progress in {customer.stalledDays} days</div>
+          ) : null}
+          {setupDone < 5 ? (
+            <div className="aa-btns" style={{ marginTop: 10 }}>
+              <button type="button" className="aa-btn pri" onClick={() => void onAction("Invite resent")}>Resend invite</button>
+            </div>
+          ) : (
+            <div className="aa-btns" style={{ marginTop: 10 }}>
+              <button type="button" className="aa-btn pri" onClick={() => void onAction("Invite resent")}>Resend invite</button>
+            </div>
+          )}
+        </div>
 
         <div className="adp-section">
           <div className="adp-section-title">LOGIN & SECURITY</div>
-          <div className="adp-row"><span className="adp-label">Password</span><span className="adp-val">{customer.passwordSet ? "Set" : "Not created yet"}</span></div>
+          <div className="adp-row"><span className="adp-label">Password</span><span className="adp-val">{hasPassword ? "Set" : "Not created yet"}</span></div>
           <div className="adp-row"><span className="adp-label">Two-factor authentication</span><span className="adp-val">{customer.twoFactorEnabled ? "On" : "Off"}</span></div>
-          <div className="adp-row"><span className="adp-label">Signed-in devices</span><span className="adp-val">{customer.signedInDevices}</span></div>
+          <div className="adp-row"><span className="adp-label">Signed-in devices</span><span className="adp-val">{suspended ? 0 : customer.signedInDevices}</span></div>
           <div className="adp-row"><span className="adp-label">Last active</span><span className="adp-val">{customer.lastActive}</span></div>
-          <div className="adp-security-actions">
-            <button type="button" className="adp-muted-btn" onClick={() => onAction("Password reset link sent")}>Send reset link</button>
-            <button type="button" className="adp-muted-btn" onClick={() => { setTempOpen((open) => !open); setTempPassword(`Toft-${Math.random().toString(36).slice(2, 8)}`); }}>Set temporary password</button>
-            <button
-              type="button"
-              className="adp-muted-btn"
-              disabled={customer.signedInDevices === 0}
-              onClick={() => onAction("Signed out all devices", { signedInDevices: 0, lastActive: customer.lastActive })}
-            >
-              Sign out all devices
-            </button>
-            <button
-              type="button"
-              className="adp-muted-btn"
-              disabled={!customer.twoFactorEnabled}
-              onClick={() => onAction("Two-factor authentication reset", { twoFactorEnabled: false })}
-            >
-              Reset 2FA
-            </button>
+          <div className="aa-btns" style={{ marginTop: 12 }}>
+            <button type="button" className="aa-btn pri" disabled={!hasPassword} onClick={() => { setModal("reset"); setError(""); }}>Send reset link</button>
+            {isSuperAdmin ? (
+              <button type="button" className="aa-btn" onClick={() => { setModal("temp"); setReason(""); setError(""); setTempPassword(null); }}>Set temporary password</button>
+            ) : null}
+            <button type="button" className="aa-btn" disabled={!hasPassword || suspended || customer.signedInDevices === 0} onClick={() => { setModal("signout"); setError(""); }}>Sign out all devices</button>
+            {isSuperAdmin ? (
+              <button type="button" className="aa-btn" disabled={!customer.twoFactorEnabled || !hasPassword} onClick={() => { setModal("tfa"); setReason(""); setError(""); }}>Reset 2FA</button>
+            ) : null}
           </div>
-          {tempOpen ? (
+          {tempPassword ? (
             <div className="adp-temp-box">
-              <div className="adp-field-label">Temporary password</div>
-              <input className="adp-input" value={tempPassword} onChange={(event) => setTempPassword(event.target.value)} />
-              <button
-                type="button"
-                className="adp-resend"
-                style={{ marginTop: 8 }}
-                onClick={() => {
-                  onAction("Temporary password set", { passwordSet: true });
-                  setTempOpen(false);
-                }}
-              >
-                Save temporary password
-              </button>
+              <div className="adp-field-label">Temporary password (copy now — it will not be shown again)</div>
+              <input className="adp-input" readOnly value={tempPassword} />
             </div>
           ) : null}
         </div>
 
         <div className="adp-section">
           <div className="adp-section-title">ACCOUNT INFORMATION</div>
-          <div className="adp-field"><div className="adp-field-label">Full name</div><input className="adp-input" value={name} onChange={(event) => setName(event.target.value)} /></div>
-          <div className="adp-field"><div className="adp-field-label">Email</div><input className="adp-input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></div>
-          <div className="adp-field"><div className="adp-field-label">Phone</div><input className="adp-input" value={phone} onChange={(event) => setPhone(event.target.value)} /></div>
-          <div className="adp-field">
-            <div className="adp-field-label">Plan</div>
-            <select className="adp-select" value={plan} onChange={(event) => setPlan(event.target.value)}>
-              {PLAN_OPTIONS[customer.role].map((option) => <option key={option}>{option}</option>)}
-              {!PLAN_OPTIONS[customer.role].includes(plan) ? <option>{plan}</option> : null}
-            </select>
+          <div className="adp-row"><span className="adp-label">Full name</span><span className="adp-val">{customer.name}</span></div>
+          <div className="adp-row"><span className="adp-label">Email</span><span className="adp-val">{customer.email}</span></div>
+          <div className="adp-row"><span className="adp-label">Phone</span><span className="adp-val">{customer.phone}</span></div>
+          <div className="adp-row"><span className="adp-label">Plan</span><span className="adp-val">{customer.plan}</span></div>
+          <div className="aa-btns" style={{ marginTop: 10 }}>
+            <button type="button" className="aa-btn" onClick={() => setModal("edit")}>Edit details</button>
           </div>
-          <div className="adp-field">
-            <div className="adp-field-label">Referrer</div>
-            <select className="adp-select" value={referrer} onChange={(event) => setReferrer(event.target.value)}>
-              {REFERRER_OPTIONS.map((option) => <option key={option}>{option}</option>)}
-              {!REFERRER_OPTIONS.includes(referrer as typeof REFERRER_OPTIONS[number]) ? <option>{referrer}</option> : null}
-            </select>
-          </div>
-          <button type="button" className="adp-save" onClick={saveChanges}>Save changes</button>
         </div>
-
-        {showSubscription ? (
-          <div className="adp-section">
-            <div className="adp-section-title">SUBSCRIPTION & TRIAL</div>
-            <div className="adp-row"><span className="adp-label">Status</span><StatusPill status={customer.status} /></div>
-            {customer.coveredBy || customer.status === "Covered" ? (
-              <div className="adp-row"><span className="adp-label">Covered by</span><span className="adp-val">{customer.coveredBy ?? `${customer.connectedAgent} (Agent)`}</span></div>
-            ) : null}
-            <div className="adp-row"><span className="adp-label">Stripe Customer ID</span><span className="adp-val" style={{ fontSize: 11, color: "#185FA5" }}>{customer.stripeCustomerId ?? "—"}</span></div>
-            {customer.trialEnds ? <div className="adp-row"><span className="adp-label">Trial ends</span><span className="adp-val">{customer.trialEnds}</span></div> : null}
-            <div className="adp-trial-actions">
-              <button type="button" onClick={() => onAction("Trial extended +7 days", { status: customer.status === "Covered" ? "Covered" : "Trial", trialEnds: "+7 days", trialDaysLeft: (customer.trialDaysLeft ?? 0) + 7 })}>+7 days</button>
-              <button type="button" onClick={() => onAction("Trial extended +14 days", { status: customer.status === "Covered" ? "Covered" : "Trial", trialEnds: "+14 days", trialDaysLeft: (customer.trialDaysLeft ?? 0) + 14 })}>+14 days</button>
-              <button type="button" onClick={() => onAction("Trial extended +30 days", { status: customer.status === "Covered" ? "Covered" : "Trial", trialEnds: "+30 days", trialDaysLeft: (customer.trialDaysLeft ?? 0) + 30 })}>+30 days</button>
-              <button type="button" className="cancel" onClick={() => onAction("Subscription cancelled", { status: "Cancelled", plan: "Cancelled" })}>Cancel sub</button>
-            </div>
-          </div>
-        ) : null}
 
         <div className="adp-section">
           <div className="adp-section-title">DETAILS</div>
           <div className="adp-row"><span className="adp-label">Joined</span><span className="adp-val">{customer.joined}</span></div>
-          <div className="adp-row"><span className="adp-label">Connected agent</span><span className="adp-val">{customer.connectedAgent || "None"}</span></div>
-          <div className="adp-row"><span className="adp-label">Connected lender</span><span className="adp-val">{customer.connectedLender || "None"}</span></div>
-          {customer.role === "homeowner" && customer.address ? (
+          {customer.address ? <div className="adp-row"><span className="adp-label">Address</span><span className="adp-val">{customer.address}</span></div> : null}
+          {customer.role === "homeowner" ? (
             <>
-              <div className="adp-row"><span className="adp-label">Address</span><span className="adp-val" style={{ fontSize: 12 }}>{customer.address}</span></div>
-              <div className="adp-row"><span className="adp-label">Home value</span><span className="adp-val" style={{ color: "#C4694A", fontWeight: 700 }}>{moneyLabel(customer.homeValue)}</span></div>
-              <div className="adp-row"><span className="adp-label">Mortgage rate</span><span className="adp-val">{customer.rate != null ? `${customer.rate}%` : "—"}</span></div>
-              <div className="adp-row"><span className="adp-label">Balance</span><span className="adp-val">{moneyLabel(customer.balance)}</span></div>
-              <div className="adp-row"><span className="adp-label">Est. equity</span><span className="adp-val" style={{ color: "#185FA5", fontWeight: 700 }}>{moneyLabel(equity)}</span></div>
-            </>
-          ) : null}
-          {customer.role === "agent" ? (
-            <>
-              <div className="adp-row"><span className="adp-label">Brokerage</span><span className="adp-val">{customer.brokerage || "—"}</span></div>
-              <div className="adp-row"><span className="adp-label">License #</span><span className="adp-val">{customer.licenseNumber || "—"}</span></div>
-              <div className="adp-row"><span className="adp-label">Clients connected</span><span className="adp-val">{customer.clientsConnected ?? customer.propertiesOrClients}</span></div>
-            </>
-          ) : null}
-          {customer.role === "lender" ? (
-            <>
-              <div className="adp-row"><span className="adp-label">Company</span><span className="adp-val">{customer.company || "—"}</span></div>
-              <div className="adp-row"><span className="adp-label">NMLS #</span><span className="adp-val">{customer.nmls || "—"}</span></div>
-              <div className="adp-row"><span className="adp-label">Clients connected</span><span className="adp-val">{customer.clientsConnected ?? customer.propertiesOrClients}</span></div>
+              <div className="adp-row"><span className="adp-label">Connected agent</span><span className="adp-val">{customer.connectedAgent || "None"}</span></div>
+              <div className="adp-row"><span className="adp-label">Connected lender</span><span className="adp-val">{customer.connectedLender || "None"}</span></div>
             </>
           ) : null}
         </div>
 
+        <div className="adp-section">
+          <div className="aa-btns">
+            <button type="button" className="aa-btn" onClick={onViewBilling}>View billing</button>
+          </div>
+        </div>
+
         {relatedTickets.length ? (
           <div className="adp-section">
-            <div className="adp-section-title">SUPPORT HISTORY</div>
+            <div className="adp-section-title">SUPPORT TICKETS</div>
             {relatedTickets.map((ticket) => (
               <button key={ticket.id} type="button" className="adp-ticket-row" onClick={() => onOpenTicket(ticket.id)}>
                 <div>
@@ -227,36 +251,118 @@ export function CustomerDrawer({ customer, tickets, onClose, onSave, onAction, o
               </button>
             ))}
           </div>
-        ) : null}
+        ) : (
+          <div className="adp-section">
+            <div className="adp-section-title">SUPPORT TICKETS</div>
+            <div style={{ fontSize: 12, color: "#8C8478" }}>No support tickets for this account.</div>
+          </div>
+        )}
 
         <div className="adp-section">
           <div className="adp-section-title">ACCOUNT HISTORY</div>
-          {customer.audit.map((item, index) => (
+          {(history.length ? history : customer.audit).map((item, index) => (
             <div key={`${item.at}-${index}`} className="adp-history-row">{item.at} • {item.actor} • {item.action}</div>
           ))}
         </div>
 
-        <div className="adp-danger">
-          <button
-            type="button"
-            className="adp-suspend"
-            onClick={() => onAction(customer.status === "Suspended" ? "Account reactivated" : "Account suspended", { status: customer.status === "Suspended" ? "Active" : "Suspended" })}
-          >
-            {customer.status === "Suspended" ? "Reactivate account" : "Suspend account"}
-          </button>
-          {confirmDelete ? (
-            <div className="adp-delete-confirm">
-              <div>Delete this account permanently?</div>
-              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                <button type="button" className="adp-delete" onClick={onDelete}>Delete account</button>
-                <button type="button" className="adp-muted-btn" onClick={() => setConfirmDelete(false)}>Cancel</button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" className="adp-delete" onClick={() => setConfirmDelete(true)}>Delete account</button>
-          )}
+        <div className="adp-section">
+          <div className="aa-btns">
+            {deleted ? (
+              <button type="button" className="aa-btn warn" onClick={onRestore}>Restore</button>
+            ) : (
+              <>
+                <button type="button" className="aa-btn warn" onClick={() => { setModal("suspend"); setError(""); }}>{suspended ? "Reactivate" : "Suspend"}</button>
+                <button type="button" className="aa-btn bad" onClick={() => { setModal("delete"); setConfirmText(""); setError(""); }}>Delete</button>
+              </>
+            )}
+          </div>
         </div>
       </div>
+
+      {modal ? (
+        <div className="aa-modal-bg open" onClick={() => setModal(null)}>
+          <div className="aa-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+            {modal === "reset" ? (
+              <>
+                <h3>Send password reset link?</h3>
+                <p>We&apos;ll email a one-time link to <b>{customer.email}</b>. Their current password works until they choose a new one.</p>
+              </>
+            ) : null}
+            {modal === "temp" ? (
+              <>
+                <h3>Set temporary password</h3>
+                <p>For {customer.name}. They&apos;ll be signed out everywhere and must choose a new password at next login. The password is generated once and never stored.</p>
+                <div className="adp-field"><label className="adp-field-label">Reason</label><input className="adp-input" value={reason} onChange={(event) => setReason(event.target.value)} /></div>
+              </>
+            ) : null}
+            {modal === "signout" ? (
+              <>
+                <h3>Sign out all devices?</h3>
+                <p>{customer.name} will need to log in again everywhere.</p>
+              </>
+            ) : null}
+            {modal === "tfa" ? (
+              <>
+                <h3>Reset two-factor authentication?</h3>
+                <p>Verify you&apos;re talking to {customer.name} first. They&apos;ll set up 2FA again at next login.</p>
+                <div className="adp-field"><label className="adp-field-label">How did you verify them?</label><input className="adp-input" value={reason} onChange={(event) => setReason(event.target.value)} /></div>
+              </>
+            ) : null}
+            {modal === "suspend" ? (
+              <>
+                <h3>{suspended ? "Reactivate account?" : "Suspend account?"}</h3>
+                <p>{customer.name}{suspended ? " will be able to log in again." : " will be signed out and can't log in. Nothing is deleted, and billing is not changed."}</p>
+              </>
+            ) : null}
+            {modal === "delete" ? (
+              <>
+                <h3>Delete account?</h3>
+                <p>Access ends now. The account can be restored for 30 days, then it&apos;s permanently deleted.</p>
+                <div className="adp-field"><label className="adp-field-label">Type DELETE to confirm</label><input className="adp-input" value={confirmText} onChange={(event) => setConfirmText(event.target.value)} /></div>
+              </>
+            ) : null}
+            {modal === "edit" ? (
+              <>
+                <h3>Edit details</h3>
+                <p>Update this account&apos;s name, email, phone, plan, and status.</p>
+                <div className="adp-field"><label className="adp-field-label">Full name</label><input className="adp-input" value={name} onChange={(event) => setName(event.target.value)} /></div>
+                <div className="adp-field"><label className="adp-field-label">Email</label><input className="adp-input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></div>
+                <div className="adp-field"><label className="adp-field-label">Phone</label><input className="adp-input" value={phone} onChange={(event) => setPhone(event.target.value)} /></div>
+                <div className="adp-field">
+                  <label className="adp-field-label">Plan</label>
+                  <select className="adp-select" value={plan} onChange={(event) => setPlan(event.target.value)}>
+                    {PLAN_OPTIONS[customer.role].map((option) => <option key={option}>{option}</option>)}
+                    {!PLAN_OPTIONS[customer.role].includes(plan) ? <option>{plan}</option> : null}
+                  </select>
+                </div>
+                <div className="adp-field">
+                  <label className="adp-field-label">Referrer</label>
+                  <select className="adp-select" value={referrer} onChange={(event) => setReferrer(event.target.value)}>
+                    {REFERRER_OPTIONS.map((option) => <option key={option}>{option}</option>)}
+                  </select>
+                </div>
+                <div className="adp-field">
+                  <label className="adp-field-label">Status</label>
+                  <select className="adp-select" value={status} onChange={(event) => setStatus(event.target.value as AdminCustomer["status"])}>
+                    {["Setting Up", "Active", "Covered", "Trial", "Past Due", "Suspended", "Cancelled"].map((option) => <option key={option}>{option}</option>)}
+                  </select>
+                </div>
+              </>
+            ) : null}
+            {error ? <div className="aa-err" role="alert">{error}</div> : null}
+            <div className="aa-btns" style={{ justifyContent: "flex-end", marginTop: 8 }}>
+              <button type="button" className="aa-btn" onClick={() => setModal(null)}>Cancel</button>
+              {modal === "edit" ? (
+                <button type="button" className="aa-btn pri" onClick={saveChanges}>Save changes</button>
+              ) : (
+                <button type="button" className="aa-btn pri" style={modal === "delete" ? { background: "#993C1D", borderColor: "#993C1D" } : undefined} onClick={() => void submitModal()}>
+                  {modal === "reset" ? "Send link" : modal === "temp" ? "Set password" : modal === "signout" ? "Sign out" : modal === "tfa" ? "Reset 2FA" : modal === "delete" ? "Delete account" : suspended ? "Reactivate" : "Suspend"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
