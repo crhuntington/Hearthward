@@ -47,6 +47,7 @@ import {
 import { isDemoSession } from "@/lib/demo-store";
 import { memberCanSeeDocument } from "@/lib/documents";
 import { TIPS_OPEN_EVENT, TIPS_QUERY_PARAM, isBuiltInTipSystem } from "@/lib/system-tips";
+import { TipOfTheWeekCard } from "@/components/homeowner/TipOfTheWeekCard";
 import { useHomeowner } from "@/lib/useHomeowner";
 import type { Appliance, Home, HomeSystem, MaintenanceTask, ServiceKind, ServiceLog, TaskHistoryEvent } from "@/lib/types";
 
@@ -481,6 +482,7 @@ function HomeTab({
           ))}
         </>
       ) : null}
+      <TipOfTheWeekCard />
       <div className="sl">Coming up</div>
       <div className="card">
         {tasks.map((task) => (

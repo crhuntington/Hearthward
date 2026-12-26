@@ -41,3 +41,27 @@ services:
         sync: false
       - key: GOOGLE_PLACES_API_KEY
         sync: false
+      - key: MAILING_ADDRESS
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: NEXT_PUBLIC_VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+  - type: cron
+    name: toft-send-tips
+    runtime: node
+    plan: free
+    schedule: "*/15 * * * *"
+    buildCommand: npm ci
+    startCommand: node -e "fetch(process.env.NEXT_PUBLIC_APP_URL + '/api/cron/send-tips', { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.CRON_SECRET } }).then(async (r) => { console.log(await r.text()); if (!r.ok) process.exit(1); })"
+    envVars:
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: CRON_SECRET
+        sync: false

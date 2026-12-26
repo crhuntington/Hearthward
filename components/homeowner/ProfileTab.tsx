@@ -25,6 +25,7 @@ import { LegalLinks } from "@/components/LegalLinks";
 import { ConfirmModal } from "@/components/portal/shared";
 import { RequestAgentCard } from "@/components/homeowner/RequestAgentFlow";
 import { coverageBadgeFromBundle, SubscriptionPanel } from "@/components/homeowner/SubscriptionPanel";
+import { NotificationsSection } from "@/components/homeowner/NotificationsSection";
 import { fetchCoverage } from "@/lib/coverage-client";
 import { removeCoverageExplanation } from "@/lib/coverage";
 import { connectCodeError } from "@/lib/connect-code";
@@ -135,6 +136,8 @@ export function ProfileTab({
           document.getElementById("lender-connect")?.scrollIntoView({ behavior: "smooth", block: "start" });
         }}
       />
+
+      <NotificationsSection />
 
       <div className="sl">Account</div>
       <div className="card">

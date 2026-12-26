@@ -67,6 +67,9 @@ export function NavIcon({ tab }: { tab: string }) {
   if (tab === "support") {
     return <svg {...common}><path d="M8 9h8M8 13h6M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-5 3v-3h-2a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12z" /></svg>;
   }
+  if (tab === "tips") {
+    return <svg {...common}><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6M9 17v1a3 3 0 0 0 6 0v-1" /></svg>;
+  }
   if (tab === "referrals") {
     return <svg {...common}><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 7m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 7m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 15v-6M15 8H9M17 9v6M15 16H9" /></svg>;
   }

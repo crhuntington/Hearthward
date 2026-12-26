@@ -8,6 +8,7 @@ import { SupportSettingsCard } from "@/components/admin/SupportSettingsCard";
 import { AdminAgentRequestsCard } from "@/components/admin/AdminAgentRequestsCard";
 import { fetchCoverageGraceDays, saveCoverageGraceDays } from "@/lib/coverage-client";
 import { SupportTab, supportCounts } from "@/components/admin/SupportTab";
+import { TipsAlertsTab } from "@/components/admin/TipsAlertsTab";
 import { Avatar, ModalShell, NavIcon, StatusPill, TypePill, activityTagClass, avatarColor } from "@/components/admin/admin-ui";
 import { PortalMobileNav } from "@/components/portal/MobileNav";
 import { PortalSwitch, Toast } from "@/components/portal/shared";
@@ -54,7 +55,7 @@ import { fetchAdminBilling } from "@/lib/billing-client";
 import { PLAN_PRICING_ROWS } from "@/lib/billing-plans";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password";
 
-type Tab = "customers" | "dashboard" | "support" | "referrals" | "billing" | "activity" | "settings" | "users";
+type Tab = "customers" | "dashboard" | "support" | "tips" | "referrals" | "billing" | "activity" | "settings" | "users";
 type AccountView = "all" | "setup" | "stuck" | "attention";
 
 function isInactive30(lastActive: string) {
@@ -66,6 +67,7 @@ const TAB_TITLES: Record<Tab, string> = {
   customers: "Accounts",
   dashboard: "Dashboard",
   support: "Support",
+  tips: "Tips & Alerts",
   referrals: "Referrals",
   billing: "Billing",
   activity: "Activity Log",
@@ -76,6 +78,7 @@ const TAB_CTA: Record<Tab, string> = {
   customers: "+ Add Account",
   dashboard: "View Report",
   support: "+ New Ticket",
+  tips: "+ Schedule one",
   referrals: "Download Report",
   billing: "Export Transactions",
   activity: "Export Log",
@@ -404,6 +407,7 @@ export function AdminPortal() {
       setToast("Dashboard report downloaded");
     }
     if (tab === "support") setAddTicketOpen(true);
+    if (tab === "tips") window.dispatchEvent(new Event("toft:schedule-tip"));
     if (tab === "referrals") exportReferrals();
     if (tab === "billing") exportBilling();
     if (tab === "activity") exportActivity();
@@ -664,6 +668,10 @@ export function AdminPortal() {
                 </div>
               </div>
             </div>
+          ) : null}
+
+          {tab === "tips" ? (
+            <TipsAlertsTab canWrite={isSuperAdmin} onToast={setToast} />
           ) : null}
 
           {tab === "support" ? (
