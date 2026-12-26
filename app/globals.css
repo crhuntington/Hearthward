@@ -262,6 +262,8 @@ button {
 .billing-drawer-bg { position: fixed; inset: 0; background: rgba(34,48,62,.45); z-index: 120; display: flex; justify-content: flex-end; }
 .billing-drawer { width: min(420px, 100%); background: #fff; height: 100%; overflow: auto; }
 .billing-pay-row { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: #F7F4EF; border: none; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-size: 13px; cursor: pointer; }
+.billing-drawer .admin-card-action,
+.billing-drawer .admin-dark-btn { display: block; width: 100%; text-align: center; }
 
 .login-card {
   max-width: 480px;
