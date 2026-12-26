@@ -181,6 +181,21 @@ export type HomeDocument = {
   notes: string | null;
   created_at: string;
   file_data?: string | null;
+  storage_path?: string | null;
+  size_bytes?: number | null;
+  updated_at?: string | null;
+  signed_url?: string | null;
+};
+
+export type DemoDocumentLink = {
+  id: string;
+  document_id: string;
+  home_id: string;
+  token: string;
+  sent_to: string | null;
+  expires_at: string;
+  revoked_at: string | null;
+  created_at: string;
 };
 
 export type ConnectedLender = {
@@ -408,6 +423,7 @@ export type DemoState = {
   inquiries: Inquiry[];
   members: SharedAccessMember[];
   documents: HomeDocument[];
+  documentLinks?: DemoDocumentLink[];
   serviceLogs: ServiceLog[];
   inviteCode: string;
   lender: ConnectedLender | null;

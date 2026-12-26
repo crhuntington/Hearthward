@@ -35,6 +35,7 @@ import { canCallHomeownerApi, deleteHomeMember, inviteHomeMember, patchHomeMembe
 import { connectCodeError, isValidConnectCode as isValidConnectCodeFormat, normalizeConnectCode } from "@/lib/connect-code";
 import { connectPartner, disconnectPartner, syncDemoCoverageFromConnections } from "@/lib/coverage-client";
 import { dollarsFromCents, kindToType, normalizeServiceLog } from "@/lib/service-log";
+import { fetchHomeDocuments } from "@/lib/documents-client";
 import type {
   AgentBundle,
   AgentInvite,
@@ -492,8 +493,17 @@ async function loadHomeExtrasBundle(
     members = fallback.members;
   }
   try {
-    const { data, error } = await supabase.from("home_documents").select("*").eq("home_id", homeId);
-    if (!error && data) documents = data as HomeDocument[];
+    if (canCallHomeownerApi()) {
+      const fromApi = await fetchHomeDocuments(homeId);
+      if (fromApi) documents = fromApi;
+      else {
+        const { data, error } = await supabase.from("home_documents").select("*").eq("home_id", homeId);
+        if (!error && data) documents = data as HomeDocument[];
+      }
+    } else {
+      const { data, error } = await supabase.from("home_documents").select("*").eq("home_id", homeId);
+      if (!error && data) documents = data as HomeDocument[];
+    }
   } catch {
     documents = fallback.documents;
   }
