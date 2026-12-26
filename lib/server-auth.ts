@@ -99,6 +99,23 @@ export async function requireUser(request?: Request): Promise<UserAuthResult> {
   return { ok: true, user, profile: typed, supabase };
 }
 
+export async function requireRole(request: Request | undefined, role: Profile["role"]): Promise<UserAuthResult> {
+  const auth = await requireUser(request);
+  if (!auth.ok) return auth;
+  if (auth.profile.role !== role) {
+    return { ok: false, status: 403, error: `${role[0].toUpperCase()}${role.slice(1)} access required.` };
+  }
+  return auth;
+}
+
+export async function requireAgent(request?: Request): Promise<UserAuthResult> {
+  return requireRole(request, "agent");
+}
+
+export async function requireHomeowner(request?: Request): Promise<UserAuthResult> {
+  return requireRole(request, "homeowner");
+}
+
 export async function requireAdmin(request?: Request, options?: RequireAdminOptions): Promise<AdminAuthResult> {
   if (!isSupabaseConfigured()) {
     return { ok: false, status: 401, error: "Not signed in." };

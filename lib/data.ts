@@ -31,6 +31,7 @@ import { MIN_PASSWORD_LENGTH, passwordMeetsMinimum } from "@/lib/password";
 import { sanitizePublicRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { canCallHomeownerApi, deleteHomeMember, inviteHomeMember, patchHomeMember } from "@/lib/agent-api";
 import type {
   AgentBundle,
   AgentInvite,
@@ -1784,6 +1785,19 @@ export async function inviteMember(input: {
     mutateDemo((state) => ({ ...state, members: [member, ...(state.members ?? [])] }));
     return member;
   }
+  if (canCallHomeownerApi()) {
+    try {
+      await inviteHomeMember({
+        property_id: input.homeId,
+        email: input.email,
+        name: input.name,
+        role: input.role,
+        tab_access: ["Home", "Maintenance", "Value", "Partners", "Vault"],
+      });
+    } catch {
+      // Keep the existing shared_access_members path if Phase 5 tables are missing.
+    }
+  }
   try {
     const supabase = requireSupabase();
     const { data, error } = await supabase.from("shared_access_members").insert(member).select("*").single();
@@ -1802,6 +1816,18 @@ export async function updateMember(id: string, patch: Partial<SharedAccessMember
       members: (state.members ?? []).map((item) => (item.id === id ? { ...item, ...patch } : item)),
     }));
     return;
+  }
+  if (canCallHomeownerApi()) {
+    try {
+      await patchHomeMember(id, {
+        name: patch.name,
+        email: patch.email,
+        role: patch.role,
+        status: patch.status,
+      });
+    } catch {
+      // Fall through to shared_access_members.
+    }
   }
   try {
     const supabase = requireSupabase();
@@ -1830,6 +1856,13 @@ export async function removeMember(id: string) {
       members: (state.members ?? []).filter((item) => item.id !== id),
     }));
     return;
+  }
+  if (canCallHomeownerApi()) {
+    try {
+      await deleteHomeMember(id);
+    } catch {
+      // Fall through to shared_access_members.
+    }
   }
   try {
     const supabase = requireSupabase();

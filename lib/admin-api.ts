@@ -114,3 +114,17 @@ export async function fetchAdminMe(): Promise<{ isSuperAdmin: boolean; name: str
   const data = await adminFetch("/api/admin/me");
   return { isSuperAdmin: Boolean(data.isSuperAdmin), name: data.profile?.full_name || "Admin" };
 }
+
+export async function fetchSalesReps(): Promise<Array<{ id: string; name: string; email: string; status: string; created_at: string }>> {
+  if (!canCallAdminApi()) return [];
+  const data = await adminFetch("/api/admin/sales-reps");
+  return (data.reps ?? []) as Array<{ id: string; name: string; email: string; status: string; created_at: string }>;
+}
+
+export async function createSalesRep(input: { name: string; email: string }) {
+  return adminFetch("/api/admin/sales-reps", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function patchSalesRep(id: string, patch: Record<string, unknown>) {
+  return adminFetch("/api/admin/sales-reps", { method: "PATCH", body: JSON.stringify({ id, ...patch }) });
+}

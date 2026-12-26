@@ -100,8 +100,8 @@ export function ConfirmModal({
 
 export function healthLabel(health?: string) {
   if (health === "atrisk") return "At-risk";
-  if (health === "attention") return "Needs attention";
-  return "Healthy";
+  if (health === "attention") return "Dormant";
+  return "Active";
 }
 
 export function healthColor(health?: string) {

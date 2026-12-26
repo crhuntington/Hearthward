@@ -363,7 +363,7 @@ function HomeTab({
       </div>
       {showChecklist ? (
         <div style={{ padding: "10px 14px 0" }}>
-          <GettingStarted state={checklistState} onGo={onTab} onReplay={onReplayTour} onDismiss={() => void onDismissChecklist()} />
+          <GettingStarted state={checklistState} onGo={onTab} onMessage={() => onSheet({ kind: "message" })} onReplay={onReplayTour} onDismiss={() => void onDismissChecklist()} />
         </div>
       ) : null}
       {bundleAgent ? (
@@ -384,7 +384,7 @@ function HomeTab({
                 Call
               </button>
               <button type="button" className="pill-btn" onClick={() => onSheet({ kind: "message" })}>
-                Message
+                Message your agent
               </button>
               <button type="button" className="pill-btn" onClick={() => onSheet({ kind: "listings" })}>
                 Listings
@@ -1168,11 +1168,9 @@ function PartnersTab({
           <a className="action-btn" href={`tel:${active.phone}`}>
             Call
           </a>
-          {active.website ? (
-            <a className="action-btn" href={active.website.startsWith("http") ? active.website : `https://${active.website}`} target="_blank" rel="noreferrer">
-              Website
-            </a>
-          ) : null}
+          <a className="action-btn" href={active.website ? (active.website.startsWith("http") ? active.website : `https://${active.website}`) : "#"} target="_blank" rel="noreferrer">
+            Website
+          </a>
           <button type="button" className="action-btn" onClick={() => setMessageOpen(true)}>
             Message
           </button>

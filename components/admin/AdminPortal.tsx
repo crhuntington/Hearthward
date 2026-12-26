@@ -19,6 +19,9 @@ import {
   fetchAdminAuditLog,
   fetchAdminMe,
   fetchAdminTeam,
+  fetchSalesReps,
+  createSalesRep,
+  patchSalesRep,
   patchAdminAccount,
   patchAdminTeamUser,
   runAdminAccountAction,
@@ -139,8 +142,8 @@ export function AdminPortal() {
       })
       .catch(() => undefined);
     if (!canCallAdminApi()) return;
-    void Promise.all([fetchAdminAccounts(), fetchAdminTeam(), fetchAdminAuditLog(), fetchAdminMe(), fetchAdminBilling(), fetchAdminSupport()])
-      .then(([accounts, team, audit, me, billing, support]) => {
+    void Promise.all([fetchAdminAccounts(), fetchAdminTeam(), fetchAdminAuditLog(), fetchAdminMe(), fetchAdminBilling(), fetchAdminSupport(), fetchSalesReps()])
+      .then(([accounts, team, audit, me, billing, support, reps]) => {
         setIsSuperAdmin(me.isSuperAdmin);
         setAdminName(me.name);
         if (billing) {
@@ -158,6 +161,23 @@ export function AdminPortal() {
             users: team.team.length ? team.team : current.users,
             activity: audit.length ? audit : current.activity,
             invoices: billing?.invoices.length ? billing.invoices : current.invoices,
+            salesReps: reps.length
+              ? [
+                  ...reps.map((item) => ({
+                    id: item.id,
+                    name: item.name,
+                    email: item.email,
+                    added: new Date(item.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }),
+                    homeowners: 0,
+                    agents: 0,
+                    lenders: 0,
+                    total: 0,
+                    totalReferrals: 0,
+                    mrr: "$0/mo",
+                  })),
+                  current.salesReps.find((item) => item.name === "Unattributed")!,
+                ].filter(Boolean)
+              : current.salesReps,
           };
         });
       })
@@ -442,11 +462,32 @@ export function AdminPortal() {
                 <div className="admin-notif-pop">
                   <div className="admin-card-title" style={{ marginBottom: 8 }}>Recent alerts</div>
                   {state.notifications.map((item) => (
-                    <div key={item.id} className="admin-notif-item">
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="admin-notif-item"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        if (/ticket|support/i.test(item.title + item.detail)) setTab("support");
+                        else if (/payment|billing|trial/i.test(item.title + item.detail)) setTab("billing");
+                        else setTab("customers");
+                      }}
+                    >
                       <div style={{ fontWeight: 600, color: "#22303E" }}>{item.title}</div>
                       <div style={{ color: "#8C8478" }}>{item.detail}</div>
                       <div style={{ color: "#8C8478", fontSize: 11 }}>{item.at}</div>
-                    </div>
+                    </button>
+                  ))}
+                  {supportTickets.filter((item) => item.needs_human && item.status !== "Closed").slice(0, 4).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="admin-notif-item"
+                      onClick={() => { setNotifOpen(false); setTab("support"); setTicketId(item.id); }}
+                    >
+                      <div style={{ fontWeight: 600, color: "#22303E" }}>Needs human · {item.subject}</div>
+                      <div style={{ color: "#8C8478" }}>{item.customer_name || item.guest_name || "Customer"}</div>
+                    </button>
                   ))}
                 </div>
               ) : null}
@@ -1029,18 +1070,45 @@ export function AdminPortal() {
           rep={repModal === "new" ? null : repModal}
           onClose={() => setRepModal(null)}
           onSave={(draft) => {
-            if (repModal !== "new") {
-              persist((current) => ({ ...current, salesReps: current.salesReps.map((item) => item.id === repModal.id ? { ...item, ...draft } : item) }));
-              setToast("Sales rep updated");
-            } else {
-              persist((current) => ({
-                ...current,
-                salesReps: [{ id: `rep-${Date.now()}`, ...draft, homeowners: 0, agents: 0, lenders: 0, total: 0, totalReferrals: 0, mrr: "$0/mo" }, ...current.salesReps.filter((item) => item.name !== "Unattributed"), current.salesReps.find((item) => item.name === "Unattributed")!].filter(Boolean),
-              }));
-              setToast("Sales rep added");
-            }
-            log(repModal === "new" ? "Sales rep added" : "Sales rep updated", draft.name, draft.email);
-            setRepModal(null);
+            void (async () => {
+              try {
+                if (canCallAdminApi()) {
+                  if (repModal !== "new") await patchSalesRep(repModal.id, draft);
+                  else await createSalesRep(draft);
+                  const reps = await fetchSalesReps();
+                  persist((current) => ({
+                    ...current,
+                    salesReps: [
+                      ...reps.map((item) => ({
+                        id: item.id,
+                        name: item.name,
+                        email: item.email,
+                        added: new Date(item.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }),
+                        homeowners: 0,
+                        agents: 0,
+                        lenders: 0,
+                        total: 0,
+                        totalReferrals: 0,
+                        mrr: "$0/mo",
+                      })),
+                      current.salesReps.find((item) => item.name === "Unattributed")!,
+                    ].filter(Boolean),
+                  }));
+                } else if (repModal !== "new") {
+                  persist((current) => ({ ...current, salesReps: current.salesReps.map((item) => item.id === repModal.id ? { ...item, ...draft } : item) }));
+                } else {
+                  persist((current) => ({
+                    ...current,
+                    salesReps: [{ id: `rep-${Date.now()}`, ...draft, homeowners: 0, agents: 0, lenders: 0, total: 0, totalReferrals: 0, mrr: "$0/mo" }, ...current.salesReps.filter((item) => item.name !== "Unattributed"), current.salesReps.find((item) => item.name === "Unattributed")!].filter(Boolean),
+                  }));
+                }
+                setToast(repModal === "new" ? "Sales rep added" : "Sales rep updated");
+                log(repModal === "new" ? "Sales rep added" : "Sales rep updated", draft.name, draft.email);
+                setRepModal(null);
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "Unable to save sales rep");
+              }
+            })();
           }}
         />
       ) : null}
