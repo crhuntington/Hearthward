@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addSystemTask,
   removeMaintenanceTask,
@@ -16,6 +16,8 @@ import {
 } from "@/lib/catalog";
 import { calcNextDue, formatDisplayDate, todayISO } from "@/lib/dates";
 import { ServiceLogPanel } from "@/components/homeowner/ServiceLogPanel";
+import { SystemTipsPanel } from "@/components/homeowner/SystemTipsPanel";
+import { tipsForSystem } from "@/lib/system-tips";
 import type { HomeSystem, MaintenanceTask, ServiceLog } from "@/lib/types";
 
 const CHIMNEY_TYPES = ["Wood-burning masonry", "Prefab/factory-built", "Gas direct-vent", "Pellet stove", "Other"];
@@ -75,12 +77,14 @@ export function SystemDetail({
   logs,
   onBack,
   onReload,
+  openTips = false,
 }: {
   system: HomeSystem;
   tasks: MaintenanceTask[];
   logs: ServiceLog[];
   onBack: () => void;
   onReload: () => Promise<void>;
+  openTips?: boolean;
 }) {
   const fields = fieldsFor(system);
   const [brand, setBrand] = useState(system.brand ?? "");
@@ -96,6 +100,14 @@ export function SystemDetail({
   });
   const [photos, setPhotos] = useState<string[]>(system.photos ?? []);
   const [addingTask, setAddingTask] = useState(false);
+  const tips = tipsForSystem(system.system_key);
+  const tipsBtnRef = useRef<HTMLButtonElement>(null);
+  const [tipsOpen, setTipsOpen] = useState(Boolean(openTips && tips));
+  const subtitle = [system.brand, system.model, system.install_year].filter(Boolean).join(" · ");
+
+  useEffect(() => {
+    if (openTips && tips) setTipsOpen(true);
+  }, [openTips, tips]);
 
   async function save() {
     await updateSystemDetails(system.id, {
@@ -121,9 +133,34 @@ export function SystemDetail({
         </button>
       </div>
       <div className="adet-hdr">
-        <div className="adet-title">{system.name}</div>
+        <div className="adet-hdr-copy">
+          <div className="adet-title">{system.name}</div>
+          {subtitle ? <div className="adet-sub">{subtitle}</div> : null}
+        </div>
+        {tips ? (
+          <button
+            ref={tipsBtnRef}
+            type="button"
+            className="sys-tips-btn"
+            aria-label={`${system.name} tips`}
+            onClick={() => setTipsOpen(true)}
+          >
+            <span className="sys-tips-btn-mark" aria-hidden="true">
+              i
+            </span>
+          </button>
+        ) : null}
       </div>
       <PhotoSlots photos={photos} onChange={setPhotos} name={system.name} />
+      {tips ? (
+        <SystemTipsPanel
+          systemName={system.name}
+          systemKey={system.system_key}
+          open={tipsOpen}
+          onClose={() => setTipsOpen(false)}
+          returnFocusRef={tipsBtnRef}
+        />
+      ) : null}
       <div className="asl">{system.system_key === "filter" || ["roof", "gutters", "windows", "smoke", "co", "extinguisher", "chimney", "sprinkler"].includes(system.system_key) ? "Details" : "Equipment ID"}</div>
       <div className="afc">
         {fields.map((field) => (

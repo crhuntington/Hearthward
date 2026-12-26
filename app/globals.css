@@ -1876,7 +1876,9 @@ a.pill-btn-primary {
 .app-photo-slot-remove,
 .pdf-viewer-back,
 .slog-file-remove,
-.slog-lightbox-close {
+.slog-lightbox-close,
+.sys-tips-btn,
+.sys-tips-close {
   box-sizing: border-box;
   flex: none;
   aspect-ratio: 1;
@@ -2312,3 +2314,166 @@ a.pill-btn-primary {
 .doc-modal-actions { display: flex; flex-direction: column; gap: 8px; }
 .doc-modal-actions .login-btn,
 .doc-modal-actions .login-demo-btn { width: 100%; margin-top: 0; }
+
+/* Change 7: system tips button, panel, Photos below the title bar, phone schedule dropdowns. */
+.adet-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.adet-hdr-copy {
+  flex: 1;
+  min-width: 0;
+}
+.sys-tips-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+}
+.sys-tips-btn-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  color: #A94A28;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 30px;
+  text-align: center;
+  display: block;
+}
+.sys-tips-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(34, 48, 62, 0.45);
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sys-tips-panel {
+  width: 100%;
+  max-height: 88dvh;
+  background: #FDFCFA;
+  border-radius: 18px 18px 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 -12px 40px rgba(34, 48, 62, 0.18);
+}
+.sys-tips-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 10px 20px;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
+  flex: none;
+}
+.sys-tips-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: #22303E;
+}
+.sys-tips-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  background: #F7F4EF;
+  color: #22303E;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sys-tips-body {
+  overflow-y: auto;
+  padding: 8px 20px 24px;
+  min-height: 0;
+}
+.sys-tips-group { margin-top: 14px; }
+.sys-tips-group-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #A94A28;
+}
+.sys-tips-tip { margin-bottom: 12px; }
+.sys-tips-tip-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #22303E;
+}
+.sys-tips-tip-body {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #3D4B5C;
+}
+.sys-tips-footer {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 0.5px solid rgba(0, 0, 0, 0.08);
+}
+.sys-tips-disclaimer {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6F685E;
+}
+.sys-tips-learn {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #22303E;
+}
+.sys-tips-sources {
+  margin: 0;
+  padding: 0 0 0 18px;
+}
+.sys-tips-sources a {
+  color: #185FA5;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 1000px) {
+  .sched-freq-row {
+    min-width: 0;
+    width: 100%;
+  }
+  .sched-freq-select,
+  .sched-remind-select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1001px) {
+  .sys-tips-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+  .sys-tips-panel {
+    width: min(520px, calc(100vw - 48px));
+    max-height: 80vh;
+    border-radius: 18px;
+    box-shadow: 0 24px 80px rgba(34, 48, 62, 0.28);
+  }
+}

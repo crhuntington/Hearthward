@@ -46,6 +46,7 @@ import {
 } from "@/lib/service-log";
 import { isDemoSession } from "@/lib/demo-store";
 import { memberCanSeeDocument } from "@/lib/documents";
+import { TIPS_OPEN_EVENT, TIPS_QUERY_PARAM, isBuiltInTipSystem } from "@/lib/system-tips";
 import { useHomeowner } from "@/lib/useHomeowner";
 import type { Appliance, Home, HomeSystem, MaintenanceTask, ServiceKind, ServiceLog, TaskHistoryEvent } from "@/lib/types";
 
@@ -58,6 +59,7 @@ export function HomeownerApp() {
   const [sheet, setSheet] = useState<null | { kind: string; payload?: unknown }>(null);
   const [installOpen, setInstallOpen] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
+  const [requestedTipsKey, setRequestedTipsKey] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -68,6 +70,24 @@ export function HomeownerApp() {
     if (!bundle) return;
     if (!bundle.profile.onboarding_tour_done && tourStep === null) setTourStep(0);
   }, [bundle, tourStep]);
+
+  useEffect(() => {
+    function openTipsFor(systemKey: string | null) {
+      if (!systemKey || !isBuiltInTipSystem(systemKey)) return;
+      setTab("maint");
+      setRequestedTipsKey(systemKey);
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    openTipsFor(params.get(TIPS_QUERY_PARAM));
+
+    function onOpenTips(event: Event) {
+      const systemKey = (event as CustomEvent<{ systemKey?: string }>).detail?.systemKey ?? null;
+      openTipsFor(systemKey);
+    }
+    window.addEventListener(TIPS_OPEN_EVENT, onOpenTips);
+    return () => window.removeEventListener(TIPS_OPEN_EVENT, onOpenTips);
+  }, []);
 
   useEffect(() => {
     if (bundle?.previewMember) {
@@ -190,6 +210,8 @@ export function HomeownerApp() {
               actorName={bundle.profile.full_name ?? "Sarah Chen"}
               onReload={reload}
               onSheet={setSheet}
+              requestedTipsKey={requestedTipsKey}
+              onTipsRequestHandled={() => setRequestedTipsKey(null)}
             />
           ) : null}
           {tab === "value" && allowedTabs.value ? (
@@ -499,6 +521,8 @@ function MaintTab({
   actorName,
   onReload,
   onSheet,
+  requestedTipsKey,
+  onTipsRequestHandled,
 }: {
   bundleSystems: HomeSystem[];
   tasks: MaintenanceTask[];
@@ -508,6 +532,8 @@ function MaintTab({
   actorName: string;
   onReload: () => Promise<void>;
   onSheet: (sheet: { kind: string; payload?: unknown }) => void;
+  requestedTipsKey?: string | null;
+  onTipsRequestHandled?: () => void;
 }) {
   const [inner, setInner] = useState<"tasks" | "apps" | "history">("tasks");
   const [period, setPeriod] = useState<"m" | "n" | "all">("m");
@@ -518,6 +544,18 @@ function MaintTab({
   const [addTask, setAddTask] = useState(false);
   const [addApp, setAddApp] = useState(false);
   const [costYear, setCostYear] = useState<number | "all">("all");
+  const [openTips, setOpenTips] = useState(false);
+
+  useEffect(() => {
+    if (!requestedTipsKey) return;
+    const match = bundleSystems.find((system) => system.system_key === requestedTipsKey && system.enabled);
+    if (match) {
+      setApplianceDetail(null);
+      setDetail(match);
+      setOpenTips(true);
+    }
+    onTipsRequestHandled?.();
+  }, [requestedTipsKey, bundleSystems, onTipsRequestHandled]);
 
   const enabledIds = new Set(bundleSystems.filter((system) => system.enabled).map((system) => system.id));
   const systemMap = new Map(bundleSystems.map((system) => [system.id, system]));
@@ -570,8 +608,12 @@ function MaintTab({
         system={detail}
         tasks={tasks.filter((task) => task.system_id === detail.id)}
         logs={logsForSystem(serviceLogs, detail)}
-        onBack={() => setDetail(null)}
+        onBack={() => {
+          setDetail(null);
+          setOpenTips(false);
+        }}
         onReload={onReload}
+        openTips={openTips}
       />
     );
   }

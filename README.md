@@ -21,6 +21,8 @@ Change 5 adds homeowner coverage rules, the All plans list, and Request an agent
 
 Change 6 cleans up the Document vault: each row opens the document, sharing uses a 7-day private link instead of an attachment, and files live in the private `home-documents` bucket. Test mode never emails real homeowners.
 
+Change 7 adds a round tips button on each of the 14 built-in home systems. Tips and sources live in `lib/system-tips.ts`. Custom appliances do not get the tips button.
+
 ## Install on a phone
 
 Toft is a Progressive Web App. After deploying over HTTPS:
