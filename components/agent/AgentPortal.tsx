@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { QrBlock } from "@/components/QrBlock";
@@ -27,6 +27,8 @@ import { AGENT_PLAN_KEYS, BILLING_PLANS, agentPlanFromStored, type BillingPlanKe
 import { canCallBillingApi, openBillingPortal, startCheckout } from "@/lib/billing-client";
 import { isDemoSession } from "@/lib/demo-store";
 import { HelpButton } from "@/components/support/HelpButton";
+import { LegalLinks } from "@/components/LegalLinks";
+import { PartnerForm } from "@/components/partners/PartnerForm";
 import {
   canCallAgentApi,
   createAgentPartner,
@@ -296,7 +298,7 @@ export function AgentPortal() {
               />
               <HelpButton role="agent" userId={bundle.profile.id} name={bundle.profile.full_name || "Agent"} email={bundle.profile.email} screen={tab} />
               {tab === "clients" ? <button type="button" className="agent-topbar-btn" onClick={() => setInviteOpen(true)}>+ Add a client</button> : null}
-              {tab === "partners" ? <button type="button" className="agent-topbar-btn" onClick={() => setPartnerEdit({ id: "", name: "", category: "HVAC", initials: "NP", phone: "", website: "", rating: 5, reviews: 0, discount: null, meta: "", about: "", endorsement: null, assignedCount: 0, status: "Active" })}>+ Add partner</button> : null}
+              {tab === "partners" ? <button type="button" className="agent-topbar-btn" onClick={() => setPartnerEdit({ id: "", name: "", category: "HVAC", initials: "NP", phone: "", website: "", rating: 0, reviews: 0, discount: null, meta: "", about: "", endorsement: null, assignedCount: 0, status: "Active", googlePlaceId: null })}>+ Add partner</button> : null}
               {tab === "messages" ? <button type="button" className="agent-topbar-btn" onClick={() => { setComposerDraft(null); setComposerOpen(true); setMsgPane("bulk"); }}>+ Bulk message</button> : null}
             </div>
           </div>
@@ -576,7 +578,7 @@ export function AgentPortal() {
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button type="button" className="agent-topbar-btn" onClick={() => setTemplateOpen(true)}>+ Add template</button>
-                  <button type="button" className="pill-btn" onClick={() => setPartnerEdit({ id: "", name: "", category: "HVAC", initials: "NP", phone: "", website: "", rating: 5, reviews: 0, discount: null, meta: "", about: "", endorsement: null, assignedCount: 0, status: "Active" })}>+ Add partner</button>
+                  <button type="button" className="pill-btn" onClick={() => setPartnerEdit({ id: "", name: "", category: "HVAC", initials: "NP", phone: "", website: "", rating: 0, reviews: 0, discount: null, meta: "", about: "", endorsement: null, assignedCount: 0, status: "Active", googlePlaceId: null })}>+ Add partner</button>
                 </div>
               </div>
               <div className="agent-card" style={{ overflowX: "auto" }}>
@@ -586,8 +588,8 @@ export function AgentPortal() {
                     {partners.map((partner) => (
                       <tr key={partner.id}>
                         <td>
-                          <div className="client-name">{partner.name}</div>
-                          <div className="client-addr">{partner.phone} · <a href={`https://${partner.website.replace(/^https?:\/\//, "")}`} target="_blank" rel="noreferrer" style={{ color: "#C4694A" }}>{partner.website}</a></div>
+                          <div className="client-name">{partner.name}{partner.sampleData ? <span className="sample-data-pill" style={{ marginLeft: 8 }}>Sample data</span> : null}</div>
+                          <div className="client-addr">{partner.phone} · <a href={`https://${partner.website.replace(/^https?:\/\//, "")}`} target="_blank" rel="noreferrer" style={{ color: "#C4694A" }}>{partner.website}</a>{partner.googlePlaceId ? " · Google profile linked" : ""}</div>
                         </td>
                         <td><span className="tag-pill tag-blue">{partner.category}</span></td>
                         <td>{partner.assignedCount} clients</td>
@@ -725,8 +727,8 @@ export function AgentPortal() {
       {partnerEdit ? <PartnerModal partner={partnerEdit} onClose={() => setPartnerEdit(null)} onSave={async (partner) => {
         if (canCallAgentApi()) {
           try {
-            if (partner.id) await patchAgentPartner(partner.id, partner);
-            else await createAgentPartner(partner);
+            if (partner.id) await patchAgentPartner(partner.id, { ...partner, google_place_id: partner.googlePlaceId ?? null });
+            else await createAgentPartner({ ...partner, googlePlaceId: partner.googlePlaceId ?? null });
           } catch {
             // Keep local save if the API is unavailable.
           }
@@ -1072,6 +1074,7 @@ function AgentProfile({ profile, photoRef, onSave }: { profile: AgentBundle["pro
             </label>
           </div>
           <PortalSwitch current="agent" />
+          <LegalLinks />
         </div>
       </div>
       <button id="agent-save-profile" type="button" className="agent-save-btn" onClick={() => onSave({ full_name: name, title, company, email, phone, website, bio, brand_color: color, auto_accept: autoAccept, photo_url: photo || null })}>Save changes</button>
@@ -1114,21 +1117,44 @@ function ClientsUsedMeter({ plan, clientCount }: { plan: AgentPortalExtras["plan
 }
 
 function PartnerModal({ partner, onClose, onSave }: { partner: PartnerRecord; onClose: () => void; onSave: (partner: PartnerRecord) => void }) {
-  const [draft, setDraft] = useState(partner);
+  const [status, setStatus] = useState<PartnerRecord["status"]>(partner.status);
   return (
     <div className="install-modal" onClick={onClose}>
-      <form className="install-card" onClick={(event) => event.stopPropagation()} onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ ...draft, initials: initials(draft.name) }); }}>
+      <div className="install-card" onClick={(event) => event.stopPropagation()}>
         <h2>{partner.id ? "Edit partner" : "Add partner"}</h2>
-        <input className="login-input" style={{ marginTop: 8 }} placeholder="Name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} required />
-        <input className="login-input" style={{ marginTop: 8 }} placeholder="Category" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })} />
-        <input className="login-input" style={{ marginTop: 8 }} placeholder="Phone" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
-        <input className="login-input" style={{ marginTop: 8 }} placeholder="Website" value={draft.website} onChange={(e) => setDraft({ ...draft, website: e.target.value })} />
-        <select className="caf-select" style={{ marginTop: 8 }} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as PartnerRecord["status"] })}>
+        <select className="caf-select" style={{ marginTop: 8, marginBottom: 8 }} value={status} onChange={(e) => setStatus(e.target.value as PartnerRecord["status"])}>
           <option>Active</option>
           <option>Draft</option>
         </select>
-        <button type="submit" className="login-btn">Save partner</button>
-      </form>
+        <PartnerForm
+          initial={{
+            name: partner.name,
+            category: partner.category,
+            phone: partner.phone,
+            website: partner.website,
+            notes: "",
+            googlePlaceId: partner.googlePlaceId,
+            googlePlaceName: partner.name,
+          }}
+          phoneOptionalWhenLinked
+          showNotes={false}
+          showWebsite
+          demo={isDemoSession()}
+          submitLabel="Save partner"
+          onSubmit={async (value) => {
+            onSave({
+              ...partner,
+              name: value.name,
+              category: value.category,
+              phone: value.phone,
+              website: value.website || "",
+              initials: initials(value.name),
+              googlePlaceId: value.googlePlaceId,
+              status,
+            });
+          }}
+        />
+      </div>
     </div>
   );
 }

@@ -2197,3 +2197,45 @@ a.pill-btn-primary {
   color: #fff;
   font-weight: 600;
 }
+
+.google-search { margin-bottom: 4px; }
+.google-search-label { display: block; font-size: 12px; font-weight: 600; color: #3D4B5C; margin-bottom: 6px; }
+.google-search-hint { font-size: 12px; color: #8C8478; margin: 8px 0 0; line-height: 1.45; }
+.google-suggest-list { border: 0.5px solid rgba(34,48,62,.12); border-radius: 12px; margin-top: 8px; overflow: hidden; background: #fff; }
+.google-suggest-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; border: none; background: #fff; padding: 10px 12px; text-align: left; cursor: pointer; border-bottom: 0.5px solid rgba(34,48,62,.08); }
+.google-suggest-name { font-size: 13px; font-weight: 600; color: #22303E; }
+.google-suggest-city { font-size: 12px; color: #8C8478; margin-top: 2px; }
+.google-maps-attr { font-size: 12px; color: #5e5e5e; padding: 8px 12px; font-family: Roboto, Arial, sans-serif; letter-spacing: 0; text-transform: none; }
+.google-linked-card { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; background: #EAF3DE; border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+.google-linked-name { font-size: 14px; font-weight: 700; color: #22303E; }
+.google-linked-city { font-size: 12px; color: #3D4B5C; margin-top: 2px; }
+.google-linked-status { font-size: 12px; color: #3B6D11; margin-top: 4px; font-weight: 600; }
+.google-unlink-btn { border: none; background: transparent; color: #3D4B5C; font-size: 12px; font-weight: 600; cursor: pointer; }
+.google-reviews-card, .google-unlinked-card { background: #fff; border-radius: 12px; margin: 10px 14px; padding: 14px; border: 0.5px solid rgba(34,48,62,.08); }
+.google-reviews-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.google-reviews-muted { font-size: 13px; color: #8C8478; line-height: 1.45; }
+.google-rating-row { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; font-size: 14px; color: #22303E; }
+.google-rating-stars { color: #C4694A; letter-spacing: 1px; }
+.google-review { padding: 10px 0; border-top: 0.5px solid rgba(34,48,62,.08); }
+.google-review-top { display: flex; gap: 10px; align-items: center; }
+.google-review-photo { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: none; }
+.google-review-photo-fallback { background: #3D4B5C; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.google-review-name { font-size: 13px; font-weight: 600; color: #22303E; }
+.google-review-meta { font-size: 12px; color: #8C8478; }
+.google-review-text { font-size: 13px; color: #3D4B5C; line-height: 1.5; margin: 8px 0; white-space: pre-wrap; }
+.google-review-translated { font-size: 11px; color: #8C8478; margin: 0 0 6px; }
+.google-review-link { display: inline-block; font-size: 12px; font-weight: 600; color: #1a73e8; margin-top: 4px; }
+.google-reviews-notice { font-size: 11px; color: #8C8478; line-height: 1.45; margin: 8px 0 0; }
+.google-unlinked-card p { font-size: 13px; color: #3D4B5C; line-height: 1.5; margin: 0 0 12px; }
+.psee-reviews { font-size: 12px; color: #3B6D11; margin-top: 3px; font-weight: 600; }
+.sample-data-pill { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .02em; color: #854F0B; background: #F8E8C8; border-radius: 999px; padding: 2px 7px; }
+.legal-links { font-size: 12px; color: #8C8478; margin-top: 12px; text-align: center; }
+.legal-links a { color: #C4694A; font-weight: 600; }
+.legal-links-on-dark, .legal-links-on-dark a { color: rgba(255,255,255,.78); }
+.legal-page { min-height: 100dvh; background: #F7F4EF; padding: 28px 16px 48px; }
+.legal-card { max-width: 720px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 28px 22px; box-shadow: 0 12px 40px rgba(34,48,62,.08); }
+.legal-card h1 { font-size: 28px; color: #22303E; margin: 0 0 8px; }
+.legal-card h2 { font-size: 16px; color: #22303E; margin: 22px 0 8px; }
+.legal-card p { font-size: 14px; color: #3D4B5C; line-height: 1.6; }
+.legal-card a { color: #C4694A; }
+.legal-kicker { font-size: 12px; font-weight: 700; color: #C4694A; letter-spacing: .04em; text-transform: uppercase; }

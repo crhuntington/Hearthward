@@ -274,6 +274,10 @@ export type Partner = {
   about: string;
   endorsement: string | null;
   addedByMe?: boolean;
+  googlePlaceId?: string | null;
+  googlePlaceIdCheckedAt?: string | null;
+  sampleData?: boolean;
+  notes?: string | null;
 };
 
 export type MessageThread = {

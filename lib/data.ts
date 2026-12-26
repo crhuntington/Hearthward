@@ -26,7 +26,7 @@ import {
   switchDemoRole,
 } from "@/lib/demo-store";
 import { createInviteToken } from "@/lib/ids";
-import { TRUSTED_PARTNERS } from "@/lib/partners";
+import { hydrateDemoPartners, mapHomePartnerRow, partnerInitials, TRUSTED_PARTNERS } from "@/lib/partners";
 import { MIN_PASSWORD_LENGTH, passwordMeetsMinimum } from "@/lib/password";
 import { sanitizePublicRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
@@ -275,7 +275,7 @@ export async function loadHomeownerBundle(): Promise<HomeownerBundle> {
       tasks: demo.tasks.filter((item) => !home || item.home_id === home.id).map((task) => withComputedStatus(task)),
       appliances: demo.appliances.filter((item) => !home || item.home_id === home.id),
       agent: demo.agentConnected === false ? null : demo.agent,
-      partners: demo.partners,
+      partners: hydrateDemoPartners(demo.partners),
       posts: demo.posts,
       members: (demo.members ?? []).filter((item) => item.status !== "cancelled"),
       documents: (demo.documents ?? []).filter((item) => !home || item.home_id === home.id),
@@ -362,26 +362,7 @@ export async function loadHomeownerBundle(): Promise<HomeownerBundle> {
     if (custom?.length) {
       partners = [
         ...TRUSTED_PARTNERS,
-        ...custom.map((row) => ({
-          id: row.id as string,
-          name: row.name as string,
-          category: (row.category as string) || "Other",
-          initials: String(row.name)
-            .split(" ")
-            .map((part: string) => part[0])
-            .join("")
-            .slice(0, 2)
-            .toUpperCase(),
-          phone: (row.phone as string) || "",
-          website: "",
-          rating: 0,
-          reviews: 0,
-          discount: null,
-          meta: "Added by me",
-          about: (row.notes as string) || "",
-          endorsement: null,
-          addedByMe: true,
-        })),
+        ...custom.map((row) => mapHomePartnerRow(row as Record<string, unknown>)),
       ];
     }
   } catch {
@@ -606,7 +587,7 @@ export async function loadAgentBundle(): Promise<AgentBundle> {
       clients: demo.clients,
       messages: demo.messages,
       broadcasts: demo.broadcasts,
-      partners: demo.partners,
+      partners: hydrateDemoPartners(demo.partners),
     };
   }
 
@@ -1375,17 +1356,19 @@ export async function previewInvite(token: string): Promise<InvitePreview | null
   return lookupDemoInvite(token);
 }
 
-export async function addHomePartner(input: { homeId: string; name: string; category: string; phone: string; notes: string }) {
+export async function addHomePartner(input: {
+  homeId: string;
+  name: string;
+  category: string;
+  phone: string;
+  notes: string;
+  googlePlaceId?: string | null;
+}) {
   const partner: Partner = {
     id: newDemoId(),
     name: input.name,
     category: input.category,
-    initials: input.name
-      .split(" ")
-      .map((part) => part[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase(),
+    initials: partnerInitials(input.name),
     phone: input.phone,
     website: "",
     rating: 0,
@@ -1395,6 +1378,9 @@ export async function addHomePartner(input: { homeId: string; name: string; cate
     about: input.notes,
     endorsement: null,
     addedByMe: true,
+    googlePlaceId: input.googlePlaceId || null,
+    googlePlaceIdCheckedAt: input.googlePlaceId ? new Date().toISOString() : null,
+    notes: input.notes,
   };
 
   if (isDemoSession()) {
@@ -1403,7 +1389,38 @@ export async function addHomePartner(input: { homeId: string; name: string; cate
   }
 
   try {
+    const response = await fetch("/api/homeowner/partners", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        home_id: input.homeId,
+        name: input.name,
+        category: input.category,
+        phone: input.phone,
+        notes: input.notes,
+        google_place_id: input.googlePlaceId || null,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.ok && payload.partner) return mapHomePartnerRow(payload.partner as Record<string, unknown>);
+  } catch {
+    // Fall through to the browser client if the API is unavailable.
+  }
+
+  try {
     const supabase = requireSupabase();
+    const insertRow = {
+      home_id: input.homeId,
+      name: input.name,
+      category: input.category,
+      phone: input.phone,
+      notes: input.notes,
+      google_place_id: input.googlePlaceId || null,
+      google_place_id_checked_at: input.googlePlaceId ? new Date().toISOString() : null,
+    };
+    const { data, error } = await supabase.from("home_partners").insert(insertRow).select("*").single();
+    if (!error && data) return mapHomePartnerRow(data as Record<string, unknown>);
     await supabase.from("home_partners").insert({
       home_id: input.homeId,
       name: input.name,
@@ -1415,6 +1432,109 @@ export async function addHomePartner(input: { homeId: string; name: string; cate
     // Optional table may not exist yet.
   }
   return partner;
+}
+
+export async function updateHomePartner(input: {
+  id: string;
+  homeId: string;
+  name: string;
+  category: string;
+  phone: string;
+  notes: string;
+  googlePlaceId?: string | null;
+  googlePlaceIdCheckedAt?: string | null;
+}) {
+  const partner: Partner = {
+    id: input.id,
+    name: input.name,
+    category: input.category,
+    initials: partnerInitials(input.name),
+    phone: input.phone,
+    website: "",
+    rating: 0,
+    reviews: 0,
+    discount: null,
+    meta: `${input.category} · Added by me`,
+    about: input.notes,
+    endorsement: null,
+    addedByMe: true,
+    googlePlaceId: input.googlePlaceId || null,
+    googlePlaceIdCheckedAt: input.googlePlaceIdCheckedAt ?? (input.googlePlaceId ? new Date().toISOString() : null),
+    notes: input.notes,
+  };
+
+  if (isDemoSession()) {
+    mutateDemo((state) => ({
+      ...state,
+      partners: state.partners.map((item) => (item.id === input.id ? { ...item, ...partner } : item)),
+    }));
+    return partner;
+  }
+
+  try {
+    const response = await fetch("/api/homeowner/partners", {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: input.id,
+        name: input.name,
+        category: input.category,
+        phone: input.phone,
+        notes: input.notes,
+        google_place_id: input.googlePlaceId || null,
+        google_place_id_checked_at: partner.googlePlaceIdCheckedAt,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.ok && payload.partner) return mapHomePartnerRow(payload.partner as Record<string, unknown>);
+  } catch {
+    // Fall through to the browser client.
+  }
+
+  try {
+    const supabase = requireSupabase();
+    await supabase
+      .from("home_partners")
+      .update({
+        name: input.name,
+        category: input.category,
+        phone: input.phone,
+        notes: input.notes,
+        google_place_id: input.googlePlaceId || null,
+        google_place_id_checked_at: partner.googlePlaceIdCheckedAt,
+      })
+      .eq("id", input.id);
+  } catch {
+    // Optional columns may not exist yet.
+  }
+  return partner;
+}
+
+export async function removeHomePartner(id: string) {
+  if (isDemoSession()) {
+    mutateDemo((state) => ({ ...state, partners: state.partners.filter((item) => item.id !== id) }));
+    return;
+  }
+
+  try {
+    const response = await fetch("/api/homeowner/partners", {
+      method: "DELETE",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (response.ok) return;
+  } catch {
+    // Fall through to the browser client.
+  }
+
+  try {
+    const supabase = requireSupabase();
+    await supabase.from("home_partners").delete().eq("id", id);
+  } catch {
+    // Optional table may not exist yet.
+  }
 }
 
 export async function requestPartnerQuote(input: { homeId: string; partnerName: string; message: string }) {

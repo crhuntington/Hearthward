@@ -39,3 +39,5 @@ services:
         sync: false
       - key: STRIPE_PRICE_LENDER_T3
         sync: false
+      - key: GOOGLE_PLACES_API_KEY
+        sync: false

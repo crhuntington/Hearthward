@@ -1,7 +1,7 @@
 import { HOME_SYSTEMS, templatesForSystems } from "@/lib/catalog";
 import { addDays, daysFromFrequency, withComputedStatus } from "@/lib/dates";
 import { createId, createInviteToken } from "@/lib/ids";
-import { TRUSTED_PARTNERS } from "@/lib/partners";
+import { hydrateDemoPartners, TRUSTED_PARTNERS } from "@/lib/partners";
 import type {
   AgentClient,
   AgentInvite,
@@ -739,7 +739,7 @@ function hydrate(state: DemoState): DemoState {
     activeHomeId,
     home,
     systems: missingRentalSystems ? [...systems, ...seeded.systems.filter((item) => item.home_id === "demo-home-rental")] : systems,
-    partners: state.partners?.length ? state.partners : seeded.partners,
+    partners: hydrateDemoPartners(state.partners?.length ? state.partners : seeded.partners),
     posts: state.posts?.length ? state.posts : seeded.posts,
     messages: state.messages?.length ? state.messages : seeded.messages,
     broadcasts: state.broadcasts ?? seeded.broadcasts,
