@@ -447,7 +447,7 @@ button {
   color: #fff;
 }
 
-.app-frame-header button {
+.app-frame-header button:not(.help-inline) {
   font-size: 11px;
   color: #c4694a;
   background: rgba(196, 105, 74, 0.15);
@@ -1443,23 +1443,25 @@ button {
   .billing-return-banner { font-size: 12px; }
 }
 
-.help-fab {
-  position: fixed;
-  right: 18px;
-  bottom: 86px;
-  width: 52px;
-  height: 52px;
+.help-inline {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
   border-radius: 50%;
-  border: none;
-  background: #c4694a;
-  color: #fff;
-  font-size: 24px;
+  border: 0.5px solid rgba(0, 0, 0, 0.1);
+  background: #f4f2ee;
+  color: #22303e;
+  font-size: 18px;
   font-weight: 700;
-  box-shadow: 0 8px 24px rgba(34, 48, 62, 0.25);
   cursor: pointer;
-  z-index: 240;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
 }
-.help-fab-badge {
+.help-inline-badge {
   position: absolute;
   top: -4px;
   right: -4px;
@@ -1467,13 +1469,22 @@ button {
   height: 18px;
   padding: 0 5px;
   border-radius: 20px;
-  background: #22303e;
+  background: #c4694a;
   color: #fff;
   font-size: 10px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.app-frame-header .help-inline {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-size: 16px;
 }
 .help-drawer-overlay {
   position: fixed;
@@ -1695,13 +1706,8 @@ button {
   .filter-panel { max-width: 100%; }
 }
 
-@media (min-width: 1001px) {
-  .help-fab { bottom: 24px; }
-}
 @media (max-width: 1000px) {
   .support-view-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .support-targets { grid-template-columns: 1fr; }
   .help-drawer { width: 100vw; }
-  .help-fab { bottom: 88px; right: 14px; }
-  .agent-portal .help-fab { bottom: 92px; }
 }

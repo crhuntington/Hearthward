@@ -15,7 +15,7 @@ Phase 3 adds Stripe sandbox billing. Demo Mode keeps practice transactions and n
 
 Phase 4 adds support tickets, the floating **?** help button, Needs human tags, and bot handoff. The support bot launches **off** (`bot_on = false`), so every open ticket goes to a person until the bot is trained. Demo Mode keeps local sample tickets and never calls real support APIs.
 
-Phase 5 adds the phone-first Agent app (Today, clients, tasks, bulk messages with SMS consent and quiet hours), lender inquiry/client panels keyed by record ID, notification bells, and button fixes across the homeowner and admin portals. Demo Mode keeps the 15 sample agent clients and Rylar Masco / Masco Realty, and never calls real mutation APIs or sends real emails or texts.
+Phase 5 adds the phone-first Agent app (Today, clients, tasks, bulk messages with SMS consent and quiet hours), lender inquiry/client panels keyed by record ID, notification bells, and button fixes across the homeowner and admin portals. Demo Mode keeps the 15 sample agent clients and Rylar Masco / Masco Realty | Utah Key Real Estate, and never calls real mutation APIs or sends real emails or texts.
 
 ## Install on a phone
 

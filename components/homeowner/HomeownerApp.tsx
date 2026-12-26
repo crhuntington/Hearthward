@@ -113,15 +113,18 @@ export function HomeownerApp() {
       <div className="phone-app">
         <div className="app-frame-header">
           <span style={{ fontSize: 12, fontWeight: 600 }}>Homeowner</span>
-          <button
-            type="button"
-            onClick={async () => {
-              await signOutEverywhere();
-              router.push("/login");
-            }}
-          >
-            ← Switch account
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <HelpButton role="homeowner" userId={bundle.profile.id} name={bundle.profile.full_name || "Homeowner"} email={bundle.profile.email} screen={tab} />
+            <button
+              type="button"
+              onClick={async () => {
+                await signOutEverywhere();
+                router.push("/login");
+              }}
+            >
+              ← Switch account
+            </button>
+          </div>
         </div>
         {member ? (
           <div style={{ background: "#FFF7F5", padding: "8px 14px", fontSize: 12, color: "#22303E", display: "flex", justifyContent: "space-between", gap: 8 }}>
@@ -248,8 +251,8 @@ export function HomeownerApp() {
 
       {sheet?.kind === "call" ? (
         <Sheet title="Call" onClose={() => setSheet(null)}>
-          <p style={{ fontSize: 13, color: "#3D4B5C" }}>Calling {bundle.agent?.full_name ?? "your agent"} at {bundle.agent?.phone ?? "801-555-0199"}.</p>
-          <a className="login-btn" href={`tel:${bundle.agent?.phone ?? "8015550199"}`} style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
+          <p style={{ fontSize: 13, color: "#3D4B5C" }}>Calling {bundle.agent?.full_name ?? "your agent"} at {bundle.agent?.phone ?? "(435) 340-1453"}.</p>
+          <a className="login-btn" href={agentTelHref(bundle.agent?.phone)} style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
             Open phone
           </a>
         </Sheet>
@@ -261,20 +264,6 @@ export function HomeownerApp() {
           onClose={() => setSheet(null)}
           onSent={reload}
         />
-      ) : null}
-      {sheet?.kind === "listings" ? (
-        <Sheet title="Current listings" onClose={() => setSheet(null)}>
-          {[
-            { address: "88 Canyon View Dr", meta: "4 bd · 3 ba · $625,000" },
-            { address: "2100 Highland Oaks", meta: "3 bd · 2 ba · $489,000" },
-            { address: "17 Willow Court", meta: "5 bd · 3.5 ba · $812,000" },
-          ].map((listing) => (
-            <div key={listing.address} style={{ padding: "10px 0", borderBottom: ".5px solid rgba(0,0,0,.06)" }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#22303E" }}>{listing.address}</div>
-              <div style={{ fontSize: 12, color: "#8C8478" }}>{listing.meta}</div>
-            </div>
-          ))}
-        </Sheet>
       ) : null}
       {sheet?.kind === "refi" ? (
         <MessageSheet
@@ -314,7 +303,6 @@ export function HomeownerApp() {
         </Sheet>
       ) : null}
       <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />
-      <HelpButton role="homeowner" userId={bundle.profile.id} name={bundle.profile.full_name || "Homeowner"} email={bundle.profile.email} screen={tab} />
     </DesktopStage>
   );
 }
@@ -336,7 +324,7 @@ function HomeTab({
   onDismissChecklist,
 }: {
   firstName: string;
-  bundleAgent: { full_name: string | null; company: string | null } | null;
+  bundleAgent: { full_name: string | null; company: string | null; phone?: string | null } | null;
   value: number;
   equity: number;
   balance: number;
@@ -380,15 +368,21 @@ function HomeTab({
               </div>
             </div>
             <div className="btn-row">
-              <button type="button" className="pill-btn-primary" onClick={() => onSheet({ kind: "call" })}>
+              <a className="pill-btn-primary" href={agentTelHref(bundleAgent.phone)} style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
                 Call
-              </button>
+              </a>
               <button type="button" className="pill-btn" onClick={() => onSheet({ kind: "message" })}>
                 Message your agent
               </button>
-              <button type="button" className="pill-btn" onClick={() => onSheet({ kind: "listings" })}>
+              <a
+                className="pill-btn"
+                href="https://www.mascorealty.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}
+              >
                 Listings
-              </button>
+              </a>
             </div>
           </div>
         </div>
@@ -1613,4 +1607,12 @@ function NavIcon({ name }: { name: Tab }) {
       <path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2" />
     </svg>
   );
+}
+
+function agentTelHref(phone?: string | null) {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (!digits || digits === "8015550199" || digits === "8015550182" || digits === "4353401453") return "tel:+14353401453";
+  if (digits.length === 10) return `tel:+1${digits}`;
+  if (digits.length === 11 && digits.startsWith("1")) return `tel:+${digits}`;
+  return `tel:${digits}`;
 }

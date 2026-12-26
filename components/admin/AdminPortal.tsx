@@ -883,6 +883,7 @@ export function AdminPortal() {
                       ✓ Access billing & financials<br />
                       ✓ Change settings<br />
                       ✓ Manage admin users<br />
+                      ✓ Set temporary passwords, reset 2FA<br />
                       ✓ Full audit log access
                     </div>
                   </div>
@@ -892,7 +893,8 @@ export function AdminPortal() {
                       ✓ View all customer records<br />
                       ✓ Reply to support messages<br />
                       ✓ Modify accounts & subscriptions<br />
-                      ✓ Reset passwords<br />
+                      ✓ Send password reset links<br />
+                      ✗ No temporary passwords or 2FA resets<br />
                       ✓ View referrals<br />
                       ✗ No billing access<br />
                       ✗ No delete or refund access

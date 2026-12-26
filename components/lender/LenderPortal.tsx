@@ -206,6 +206,7 @@ export function LenderPortal() {
                 if (item.tab === "messages" && item.targetId) { setThreadId(item.targetId); setThreadOpen(true); }
               }}
             />
+            <HelpButton role="lender" userId={bundle.profile.id} name={bundle.profile.full_name || "Lender"} email={bundle.profile.email} screen={tab} />
             {tab === "clients" ? <button type="button" className="lender-topbar-btn" onClick={() => setAddClientOpen(true)}>+ Add Client</button> : <button type="button" className="lender-topbar-btn" onClick={() => { setComposerPrefill(null); setTab("broadcast"); }}>+ New Broadcast</button>}
           </div>
         </div>
@@ -563,7 +564,6 @@ export function LenderPortal() {
         onSignOut={async () => { await signOutEverywhere(); router.push("/login"); }}
       />
       <Toast message={toast} onDone={() => setToast(null)} />
-      <HelpButton role="lender" userId={bundle.profile.id} name={bundle.profile.full_name || "Lender"} email={bundle.profile.email} screen={tab} />
     </div>
   );
 }

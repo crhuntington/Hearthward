@@ -154,7 +154,7 @@ function HomeownerOnboarding({ profile }: { profile: Profile }) {
             <div className="avatar">RM</div>
             <div>
               <b>Rylar Masco</b>
-              <div style={{ fontSize: 12, color: "#6E675D" }}>Masco Realty · Salt Lake City, UT</div>
+              <div style={{ fontSize: 12, color: "#6E675D" }}>Masco Realty | Utah Key Real Estate · South Jordan, UT</div>
             </div>
           </div>
           <Field label="Full name" value={fullName} onChange={setFullName} />
@@ -269,7 +269,7 @@ function AgentOnboarding({ profile }: { profile: Profile }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [tier, setTier] = useState("Pro");
-  const [company, setCompany] = useState(profile.company ?? "Masco Realty");
+  const [company, setCompany] = useState(profile.company ?? "Masco Realty | Utah Key Real Estate");
   const [license, setLicense] = useState("");
   const [fullName, setFullName] = useState(profile.full_name ?? "");
   const [phone, setPhone] = useState(profile.phone ?? "");

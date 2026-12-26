@@ -18,6 +18,7 @@ import {
   frequencySelectValue,
 } from "@/lib/catalog";
 import { calcNextDue, formatDisplayDate, todayISO } from "@/lib/dates";
+import { ConfirmModal, Toast } from "@/components/portal/shared";
 import type { HomeSystem, MaintenanceTask, ServiceKind, ServiceLog } from "@/lib/types";
 
 const KINDS: ServiceKind[] = ["DIY", "Pro service", "Repair", "Inspection"];
@@ -102,6 +103,7 @@ export function SystemDetail({
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [addingTask, setAddingTask] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   async function save() {
     await updateSystemDetails(system.id, {
@@ -193,6 +195,11 @@ export function SystemDetail({
                     setEditing(null);
                     await onReload();
                   }}
+                  onDeleted={async () => {
+                    setEditing(null);
+                    await onReload();
+                    setToast("Entry deleted");
+                  }}
                 />
               ) : null}
             </div>
@@ -224,6 +231,7 @@ export function SystemDetail({
       <button type="button" className="asave" onClick={() => void save()}>
         Save
       </button>
+      <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
 }
@@ -579,11 +587,22 @@ function AddServiceForm({ homeId, systemId, onSaved }: { homeId: string; systemI
   );
 }
 
-function ServiceLogEditor({ log, onCancel, onSaved }: { log: ServiceLog; onCancel: () => void; onSaved: () => Promise<void> }) {
+function ServiceLogEditor({
+  log,
+  onCancel,
+  onSaved,
+  onDeleted,
+}: {
+  log: ServiceLog;
+  onCancel: () => void;
+  onSaved: () => Promise<void>;
+  onDeleted: () => Promise<void>;
+}) {
   const [title, setTitle] = useState(log.title);
   const [date, setDate] = useState(log.service_date ?? "");
   const [notes, setNotes] = useState(log.notes ?? "");
   const [kind, setKind] = useState<ServiceKind>(log.kind);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   return (
     <div className="slog-edit-form">
       <input className="slog-edit-input" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -610,17 +629,21 @@ function ServiceLogEditor({ log, onCancel, onSaved }: { log: ServiceLog; onCance
         <button type="button" className="slog-edit-cancel" onClick={onCancel}>
           Cancel
         </button>
-        <button
-          type="button"
-          className="slog-edit-delete"
-          onClick={async () => {
-            await deleteServiceLog(log.id);
-            await onSaved();
-          }}
-        >
+        <button type="button" className="slog-edit-delete" onClick={() => setConfirmDelete(true)}>
           Delete
         </button>
       </div>
+      <ConfirmModal
+        open={confirmDelete}
+        title="Delete this service entry?"
+        body="It comes off the service log."
+        confirmLabel="Delete"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          void deleteServiceLog(log.id).then(() => onDeleted());
+        }}
+      />
     </div>
   );
 }

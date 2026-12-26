@@ -129,15 +129,13 @@ export function HelpButton({ role, userId, name, email, screen }: Props) {
     reader.readAsDataURL(file);
   }
 
-  if (!mounted) return null;
-
-  return createPortal(
+  return (
     <>
-      <button type="button" className="help-fab" aria-label="Help" onClick={() => { setOpen(true); void reload(); }}>
+      <button type="button" className="help-inline" aria-label="Help and support" onClick={() => { setOpen(true); void reload(); }}>
         ?
-        {unread > 0 ? <span className="help-fab-badge">{unread}</span> : null}
+        {unread > 0 ? <span className="help-inline-badge">{unread}</span> : null}
       </button>
-      {open ? (
+      {mounted && open ? createPortal(
         <div className="help-drawer-overlay" onClick={() => setOpen(false)}>
           <div className="help-drawer" onClick={(event) => event.stopPropagation()} role="dialog" aria-labelledby="help-drawer-title">
             <div className="help-drawer-header">
@@ -235,9 +233,9 @@ export function HelpButton({ role, userId, name, email, screen }: Props) {
               </div>
             ) : null}
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
-    </>,
-    document.body,
+    </>
   );
 }
