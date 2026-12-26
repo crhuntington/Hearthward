@@ -1771,7 +1771,9 @@ textarea {
 .help-inline,
 .mort-help-btn,
 .app-photo-slot-remove,
-.pdf-viewer-back {
+.pdf-viewer-back,
+.slog-file-remove,
+.slog-lightbox-close {
   box-sizing: border-box;
   flex: none;
   aspect-ratio: 1;
@@ -1852,4 +1854,243 @@ textarea {
 
 .maint-manage-btn {
   min-height: 0;
+}
+
+.slog-summary {
+  display: flex;
+  gap: 8px;
+  margin: 0 14px 8px;
+}
+.slog-summary > div {
+  flex: 1;
+  background: #fff;
+  border: 0.5px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  padding: 10px 8px;
+  text-align: center;
+}
+.slog-summary span {
+  display: block;
+  font-size: 11px;
+  color: #8c8478;
+  font-weight: 600;
+}
+.slog-summary b {
+  display: block;
+  margin-top: 3px;
+  font-size: 15px;
+  color: #22303e;
+}
+.slog-empty {
+  padding: 16px 14px;
+  font-size: 13px;
+  color: #8c8478;
+  line-height: 1.45;
+}
+.slog-entry-rich {
+  display: block;
+}
+.slog-entry-top,
+.slog-title-row,
+.slog-cost-row-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.slog-cost {
+  font-size: 13px;
+  font-weight: 700;
+  color: #22303e;
+  white-space: nowrap;
+}
+.slog-provider {
+  font-size: 12px;
+  color: #3d4b5c;
+  margin-bottom: 2px;
+}
+.slog-edit-text {
+  margin-top: 8px;
+  background: none;
+  border: none;
+  color: #c4694a;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0;
+  min-height: 0;
+  cursor: pointer;
+}
+.slog-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8c8478;
+  margin: 0 0 4px;
+}
+.slog-file-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 10px;
+  border: 1px dashed rgba(61, 75, 92, 0.25);
+  border-radius: 10px;
+  color: #c4694a;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #fff;
+}
+.slog-file-hint {
+  font-size: 11px;
+  color: #8c8478;
+  margin: 6px 0 8px;
+  line-height: 1.4;
+}
+.slog-file-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.slog-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f7f4ef;
+  border-radius: 8px;
+  padding: 4px 6px 4px 4px;
+  max-width: 100%;
+}
+.slog-file-chip img {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.slog-file-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: 0;
+  cursor: pointer;
+  max-width: 180px;
+}
+.slog-file-name {
+  font-size: 11px;
+  color: #22303e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slog-file-ext {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #fff;
+  color: #993c1d;
+  font-size: 10px;
+  font-weight: 700;
+}
+.slog-file-remove,
+.slog-lightbox-close {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(34, 48, 62, 0.12);
+  color: #22303e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  flex: none;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+}
+.slog-error {
+  color: #993c1d;
+  font-size: 12px;
+  margin: 6px 0;
+}
+.slog-repair {
+  background: #faeeda;
+  color: #854f0b;
+}
+.slog-inspect {
+  background: #eeedfe;
+  color: #534ab7;
+}
+.slog-year-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 0 14px 10px;
+}
+.slog-cost-row {
+  display: block;
+  width: calc(100% - 28px);
+  margin: 0 14px 8px;
+  background: #fff;
+  border: 0.5px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  padding: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.slog-cost-bar {
+  height: 8px;
+  background: #ede9e2;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 8px 0 6px;
+}
+.slog-cost-bar i {
+  display: block;
+  height: 100%;
+  background: #c4694a;
+}
+.slog-cost-count {
+  font-size: 11px;
+  color: #8c8478;
+}
+.slog-lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(18, 24, 32, 0.92);
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.slog-lightbox-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.slog-lightbox-body img {
+  max-width: min(100%, 920px);
+  max-height: 86vh;
+  border-radius: 12px;
+}
+.slog-lightbox-link {
+  color: #fff;
+  font-weight: 600;
 }

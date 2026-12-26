@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { PhotoSlots, ScheduleEditor } from "@/components/homeowner/SystemDetail";
-import { addCustomTask, addServiceLog, deleteAppliance, updateAppliance } from "@/lib/data";
+import { ServiceLogPanel } from "@/components/homeowner/ServiceLogPanel";
+import { addCustomTask, deleteAppliance, updateAppliance } from "@/lib/data";
 import { APPLIANCE_CATEGORIES } from "@/lib/catalog";
-import { formatDisplayDate } from "@/lib/dates";
 import type { Appliance, MaintenanceTask, ServiceLog } from "@/lib/types";
 
 export function ApplianceDetail({
@@ -28,8 +28,6 @@ export function ApplianceDetail({
   const [year, setYear] = useState(appliance.year_installed ? String(appliance.year_installed) : "");
   const [notes, setNotes] = useState(appliance.notes ?? "");
   const [warranty, setWarranty] = useState(appliance.warranty_expiry ?? "");
-  const [lastServiced, setLastServiced] = useState(appliance.last_serviced ?? "");
-  const [serviceNotes, setServiceNotes] = useState(appliance.service_notes ?? "");
   const [photos, setPhotos] = useState<string[]>(appliance.photos ?? []);
   const [addingTask, setAddingTask] = useState(false);
 
@@ -43,20 +41,8 @@ export function ApplianceDetail({
       year_installed: year ? Number(year) : null,
       notes: notes || null,
       warranty_expiry: warranty || null,
-      last_serviced: lastServiced || null,
-      service_notes: serviceNotes || null,
       photos,
     });
-    if (lastServiced) {
-      await addServiceLog({
-        homeId: appliance.home_id,
-        systemId: appliance.id,
-        title: `${name} serviced`,
-        notes: serviceNotes,
-        serviceDate: lastServiced,
-        kind: "DIY",
-      });
-    }
     await onReload();
     onBack();
   }
@@ -105,23 +91,13 @@ export function ApplianceDetail({
         onToggleAdd={() => setAddingTask((value) => !value)}
         onReload={onReload}
       />
-      <div className="asl">Service log</div>
-      <div className="afc">
-        {logs.map((log) => (
-          <div key={log.id} className="slog-entry">
-            <div className="slog-content">
-              <div className="slog-date">{formatDisplayDate(log.service_date)}</div>
-              <div className="slog-title">{log.title}</div>
-              <div className="slog-note">{log.notes}</div>
-            </div>
-          </div>
-        ))}
-        <Field label="Last serviced" value={lastServiced} onChange={setLastServiced} type="date" />
-        <div className="afrow" style={{ alignItems: "flex-start" }}>
-          <span className="aflbl">Service notes</span>
-          <textarea className="afinp" style={{ textAlign: "left", height: 55 }} value={serviceNotes} onChange={(e) => setServiceNotes(e.target.value)} />
-        </div>
-      </div>
+      <ServiceLogPanel
+        homeId={appliance.home_id}
+        systemId={appliance.id}
+        customApplianceId={appliance.id}
+        logs={logs}
+        onReload={onReload}
+      />
       <button type="button" className="asave" onClick={() => void save()}>
         Save
       </button>
