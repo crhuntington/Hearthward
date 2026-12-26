@@ -12,11 +12,13 @@ const ITEMS = [
 export function GettingStarted({
   state,
   onGo,
+  onMessage,
   onReplay,
   onDismiss,
 }: {
   state: Record<string, boolean>;
   onGo: (tab: "home" | "maint" | "value" | "partners" | "profile") => void;
+  onMessage?: () => void;
   onReplay: () => void;
   onDismiss: () => void;
 }) {
@@ -50,7 +52,7 @@ export function GettingStarted({
               {complete ? "✓" : ""}
             </span>
             <span style={{ flex: 1, fontSize: 13 }}>{item.label}</span>
-            <button type="button" onClick={() => onGo(item.tab)} style={{ background: "none", border: "none", color: "#C4694A", fontWeight: 600, minHeight: 32 }}>
+            <button type="button" onClick={() => { if (item.key === "message" && onMessage) onMessage(); else onGo(item.tab); }} style={{ background: "none", border: "none", color: "#C4694A", fontWeight: 600, minHeight: 32 }}>
               {complete ? "Finish" : "Start"}
             </button>
           </div>

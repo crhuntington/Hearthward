@@ -10,6 +10,8 @@ import type {
   Partner,
   Profile,
 } from "@/lib/types";
+import type { AgentTask, BulkMessage, TextConsent } from "@/lib/phase5-types";
+import { withSmsOptOut } from "@/lib/sms-compliance";
 
 const STORE_KEY = "toft.portal.extras.v1";
 
@@ -41,6 +43,9 @@ export type AgentPortalExtras = {
   templates: PartnerTemplate[];
   plan: "Essentials" | "Pro" | "Elite" | "Brokerage";
   invoices: { id: string; date: string; amount: string; status: string }[];
+  tasks: AgentTask[];
+  bulkMessages: BulkMessage[];
+  textConsents: TextConsent[];
 };
 
 export type LenderPortalExtras = {
@@ -342,6 +347,63 @@ export function seedLenderBroadcasts(): Broadcast[] {
   ];
 }
 
+export function seedAgentTasks(): AgentTask[] {
+  const today = new Date();
+  const iso = (offset: number) => {
+    const next = new Date(today);
+    next.setDate(today.getDate() + offset);
+    return next.toISOString().slice(0, 10);
+  };
+  return [
+    { id: "task-1", client_id: "dk", client_name: "David Kim", text: "Call about the 7.125% ARM", due_date: iso(-1), done_at: null, created_at: new Date().toISOString() },
+    { id: "task-2", client_id: "demo-homeowner-2", client_name: "Mike Rodriguez", text: "Follow up on listing timeline", due_date: iso(0), done_at: null, created_at: new Date().toISOString() },
+    { id: "task-3", client_id: "jl", client_name: "Jennifer Liu", text: "Send plumber intro", due_date: iso(2), done_at: null, created_at: new Date().toISOString() },
+    { id: "task-4", client_id: null, client_name: null, text: "Review this week's new inquiries", due_date: iso(1), done_at: null, created_at: new Date().toISOString() },
+  ];
+}
+
+export function seedTextConsents(): TextConsent[] {
+  const clients = seedPortalClients();
+  return clients.map((client, index) => ({
+    id: `consent-${client.owner?.id ?? index}`,
+    client_id: client.owner?.id ?? "",
+    phone: client.owner?.phone ?? null,
+    client_timezone: "America/Denver",
+    agreed_at: index === 3 || index === 9 ? null : new Date().toISOString(),
+    source: "demo",
+    opted_out_at: index === 13 ? new Date().toISOString() : null,
+  }));
+}
+
+export function seedBulkMessages(): BulkMessage[] {
+  return [
+    {
+      id: "bulk-s1",
+      title: "Spring market update",
+      body: "Hi [First name], the spring market is showing strong buyer demand.",
+      audience: "Everyone",
+      channels: ["in_app", "email"],
+      status: "scheduled",
+      send_at: "2026-06-01T16:00:00.000Z",
+      idempotency_key: "seed-spring",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+    {
+      id: "bulk-d1",
+      title: "Rate check-in",
+      body: "Hi [First name], want me to review refinance options?",
+      audience: "Rate above 6.5%",
+      channels: ["in_app"],
+      status: "draft",
+      send_at: null,
+      idempotency_key: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+  ];
+}
+
 function seedAgentExtras(): AgentPortalExtras {
   return {
     clients: seedPortalClients(),
@@ -354,6 +416,9 @@ function seedAgentExtras(): AgentPortalExtras {
       { id: "ainv-1", date: "Jun 1", amount: "$149.00", status: "Paid" },
       { id: "ainv-2", date: "May 1", amount: "$149.00", status: "Paid" },
     ],
+    tasks: seedAgentTasks(),
+    bulkMessages: seedBulkMessages(),
+    textConsents: seedTextConsents(),
   };
 }
 
@@ -392,13 +457,106 @@ function normalizeLenderPlan(plan: string | undefined): LenderPortalExtras["plan
 export function loadAgentExtras(): AgentPortalExtras {
   const store = readStore();
   if (store.agent) {
-    const next = { ...store.agent, plan: normalizeAgentPlan(store.agent.plan) };
-    if (next.plan !== store.agent.plan) writeStore({ ...store, agent: next });
+    const seeded = seedAgentExtras();
+    const next: AgentPortalExtras = {
+      ...seeded,
+      ...store.agent,
+      plan: normalizeAgentPlan(store.agent.plan),
+      tasks: store.agent.tasks?.length ? store.agent.tasks : seeded.tasks,
+      bulkMessages: store.agent.bulkMessages?.length ? store.agent.bulkMessages : seeded.bulkMessages,
+      textConsents: store.agent.textConsents?.length ? store.agent.textConsents : seeded.textConsents,
+    };
+    if (next.plan !== store.agent.plan || !store.agent.tasks || !store.agent.bulkMessages || !store.agent.textConsents) {
+      writeStore({ ...store, agent: next });
+    }
     return next;
   }
   const seeded = seedAgentExtras();
   writeStore({ ...store, agent: seeded });
   return seeded;
+}
+
+export function audienceClients(clients: AgentClient[], audience: string, chosen: string[] = []): AgentClient[] {
+  if (audience === "Active") return clients.filter((item) => item.health === "healthy");
+  if (audience === "Dormant") return clients.filter((item) => item.health === "attention");
+  if (audience === "At-risk") return clients.filter((item) => item.health === "atrisk");
+  if (audience === "Rate above 6.5%") return clients.filter((item) => (item.home.interest_rate ?? 0) > 6.5);
+  if (audience === "Choose people") return clients.filter((item) => chosen.includes(item.owner?.id ?? ""));
+  return clients;
+}
+
+export function previewFirstName(body: string, firstName: string) {
+  return body.replace(/\[First name\]/gi, firstName);
+}
+
+export function demoSendBulk(input: {
+  extras: AgentPortalExtras;
+  title: string;
+  body: string;
+  audience: string;
+  channels: string[];
+  recipients: AgentClient[];
+  sendAt?: string | null;
+  status: BulkMessage["status"];
+  idempotencyKey: string;
+}): { extras: AgentPortalExtras; message: BulkMessage; deduped: boolean } {
+  const existing = input.extras.bulkMessages.find((item) => item.idempotency_key && item.idempotency_key === input.idempotencyKey);
+  if (existing) return { extras: input.extras, message: existing, deduped: true };
+
+  const now = new Date().toISOString();
+  const textChannel = input.channels.some((item) => /text|sms/i.test(item));
+  const message: BulkMessage = {
+    id: `bulk-${Date.now()}`,
+    title: input.title,
+    body: textChannel ? withSmsOptOut(input.body) : input.body,
+    audience: input.audience,
+    channels: input.channels,
+    status: input.status,
+    send_at: input.sendAt ?? null,
+    idempotency_key: input.idempotencyKey,
+    created_at: now,
+    updated_at: now,
+    recipient_ids: input.recipients.map((item) => item.owner?.id ?? ""),
+  };
+
+  if (input.status !== "sent") {
+    return {
+      extras: { ...input.extras, bulkMessages: [message, ...input.extras.bulkMessages] },
+      message,
+      deduped: false,
+    };
+  }
+
+  const threads = input.recipients.map((client) => {
+    const first = client.owner?.full_name?.split(" ")[0] || "there";
+    const body = previewFirstName(message.body, first);
+    return {
+      id: `bulk-${message.id}-${client.owner?.id}`,
+      name: client.owner?.full_name || "Client",
+      initials: (client.owner?.full_name || "CL")
+        .split(" ")
+        .map((part) => part[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase(),
+      preview: body,
+      type: "general",
+      unread: false,
+      replied: true,
+      clientId: client.owner?.id,
+      messages: [{ from: "me" as const, body, at: "Just now" }],
+    };
+  });
+
+  return {
+    extras: {
+      ...input.extras,
+      bulkMessages: [message, ...input.extras.bulkMessages],
+      messages: [...threads, ...input.extras.messages],
+    },
+    message,
+    deduped: false,
+  };
 }
 
 export function saveAgentExtras(next: AgentPortalExtras) {

@@ -15,6 +15,8 @@ Phase 3 adds Stripe sandbox billing. Demo Mode keeps practice transactions and n
 
 Phase 4 adds support tickets, the floating **?** help button, Needs human tags, and bot handoff. The support bot launches **off** (`bot_on = false`), so every open ticket goes to a person until the bot is trained. Demo Mode keeps local sample tickets and never calls real support APIs.
 
+Phase 5 adds the phone-first Agent app (Today, clients, tasks, bulk messages with SMS consent and quiet hours), lender inquiry/client panels keyed by record ID, notification bells, and button fixes across the homeowner and admin portals. Demo Mode keeps the 15 sample agent clients and Rylar Masco / Masco Realty, and never calls real mutation APIs or sends real emails or texts.
+
 ## Install on a phone
 
 Toft is a Progressive Web App. After deploying over HTTPS:
@@ -33,7 +35,7 @@ Home-screen icons live in `public/icons/` (`icon-192.png`, `icon-512.png`, maska
 cp .env.example .env.local
 ```
 
-3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `002_full_app_schema.sql`, `003_properties_shared_access.sql`, `004_homeowner_parity.sql`, `005_portal_parity.sql`, `006_phase1_auth_security.sql`, `007_phase2_admin_accounts.sql`, `008_phase3_billing.sql`, and `009_phase4_support.sql`, in the SQL editor.
+3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `002_full_app_schema.sql`, `003_properties_shared_access.sql`, `004_homeowner_parity.sql`, `005_portal_parity.sql`, `006_phase1_auth_security.sql`, `007_phase2_admin_accounts.sql`, `008_phase3_billing.sql`, `009_phase4_support.sql`, and `010_phase5_agent_lender_fixes.sql`, in the SQL editor.
 4. In Supabase Auth, enable Email provider. For the fastest local loop, you can disable email confirmation.
 5. Paste the project URL and anon key into `.env.local`.
 6. Install and run:
@@ -54,7 +56,7 @@ Open [http://localhost:3000](http://localhost:3000). If the keys are missing, us
 
 ## Database migration
 
-The schema lives in `supabase/migrations/001_initial_schema.sql` through `009_phase4_support.sql`. All nine files are idempotent. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. `003` adds multi-property fields, shared access members, document vault metadata, and system service logs. `004` adds homeowner parity columns such as document file payloads, task schedule fields, history events, household memberships, and onboarding profile fields. `005` adds the admin role and portal state. `006` adds setup/password columns, blocks public admin sign-up, and prevents clients from changing `profiles.role`. `007` adds admin account fields, `admin_roles`, and an immutable `audit_log`. `008` adds `billing_customers`, `billing_invoices`, and `stripe_events` with RLS. `009` adds support tickets, messages, tags, and settings with RLS. Customers can read only their own tickets and only customer/admin/bot messages. Internal notes and events never leave the server. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
+The schema lives in `supabase/migrations/001_initial_schema.sql` through `010_phase5_agent_lender_fixes.sql`. All ten files are idempotent. `010` adds agent tasks, bulk messages, text consent, agent partners, home members, and sales reps with RLS. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. `003` adds multi-property fields, shared access members, document vault metadata, and system service logs. `004` adds homeowner parity columns such as document file payloads, task schedule fields, history events, household memberships, and onboarding profile fields. `005` adds the admin role and portal state. `006` adds setup/password columns, blocks public admin sign-up, and prevents clients from changing `profiles.role`. `007` adds admin account fields, `admin_roles`, and an immutable `audit_log`. `008` adds `billing_customers`, `billing_invoices`, and `stripe_events` with RLS. `009` adds support tickets, messages, tags, and settings with RLS. Customers can read only their own tickets and only customer/admin/bot messages. Internal notes and events never leave the server. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
 
 - `profiles`
 - `homes`
@@ -73,6 +75,13 @@ The schema lives in `supabase/migrations/001_initial_schema.sql` through `009_ph
 - `support_tags` (service role only)
 - `support_ticket_tags` (service role only)
 - `support_settings` (service role only)
+- `agent_tasks`
+- `bulk_messages`
+- `bulk_message_recipients`
+- `text_consent`
+- `agent_partners`
+- `home_members`
+- `sales_reps` (service role only)
 
 A trigger creates a `profiles` row when a user signs up. Invite preview and acceptance use the SQL functions `get_invite_by_token` and `accept_agent_invite`.
 
