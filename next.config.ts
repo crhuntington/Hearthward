@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  serverExternalPackages: ["heic-convert"],
+  serverExternalPackages: ["heic-convert", "web-push"],
 };
 
 export default nextConfig;

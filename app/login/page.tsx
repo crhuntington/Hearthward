@@ -47,7 +47,8 @@ export default function LoginPage() {
         router.push("/create-password");
         return;
       }
-      router.push(destinationForProfile(session.profile));
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(next && next.startsWith("/") ? next : destinationForProfile(session.profile));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
     } finally {

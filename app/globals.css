@@ -2477,3 +2477,55 @@ a.pill-btn-primary {
     box-shadow: 0 24px 80px rgba(34, 48, 62, 0.28);
   }
 }
+
+.tips-fill-card {
+  background: #22303E;
+  color: #fff;
+  border-radius: 16px;
+  padding: 18px 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.tips-fill-title { font-size: 18px; font-weight: 700; }
+.tips-fill-card p { margin: 6px 0 0; color: rgba(255,255,255,.72); font-size: 13px; max-width: 520px; }
+.tips-fill-card .admin-topbar-btn { background: #fff; color: #22303E; }
+.tips-tabs { display: flex; gap: 8px; }
+.tips-tabs button {
+  border: 1px solid rgba(34,48,62,.12);
+  background: #fff;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+.tips-tabs button.on { background: #22303E; color: #fff; }
+.tips-cal-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border: none;
+  border-top: 1px solid rgba(34,48,62,.08);
+  background: transparent;
+  text-align: left;
+}
+.tips-cal-meta { font-size: 12px; color: #8C8478; margin-top: 2px; }
+.tips-label { display: grid; gap: 6px; font-size: 13px; color: #22303E; }
+.tips-preview-grid { display: grid; gap: 12px; }
+.tips-phone-preview, .tips-email-preview {
+  border: 1px solid rgba(34,48,62,.1);
+  border-radius: 14px;
+  padding: 12px;
+  background: #F7F4EF;
+}
+.tips-phone-bar { font-size: 11px; color: #8C8478; margin-bottom: 6px; }
+.tips-switch-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
+.tips-audience-counts { display: grid; gap: 4px; font-size: 12px; color: #8C8478; }
+.tip-week-card { margin: 10px 14px 0; }
+@media (min-width: 800px) {
+  .tips-preview-grid { grid-template-columns: 1fr 1fr; }
+}

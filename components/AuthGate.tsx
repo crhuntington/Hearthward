@@ -32,7 +32,8 @@ export function AuthGate({
       .then((session) => {
         if (cancelled) return;
         if (!session.profile) {
-          router.replace("/login");
+          const next = `${window.location.pathname}${window.location.search}`;
+          router.replace(next && next !== "/login" ? `/login?next=${encodeURIComponent(next)}` : "/login");
           return;
         }
         if (session.mode !== "demo" && session.profile.must_change_password) {

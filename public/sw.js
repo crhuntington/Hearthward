@@ -35,3 +35,42 @@ self.addEventListener("fetch", (event) => {
     fetch(event.request).catch(() => caches.match(event.request).then((cached) => cached || caches.match("/"))),
   );
 });
+
+self.addEventListener("push", (event) => {
+  let payload = { title: "Toft", body: "You have a home tip.", url: "/dashboard" };
+  try {
+    const data = event.data ? event.data.json() : {};
+    payload = {
+      title: data.title || payload.title,
+      body: data.body || payload.body,
+      url: data.url || (data.systemKey ? `/dashboard?tips=${data.systemKey}` : payload.url),
+    };
+  } catch {
+    payload.body = event.data ? event.data.text() : payload.body;
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      data: { url: payload.url },
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = event.notification.data?.url || "/dashboard";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) {
+          client.navigate(target);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(target);
+      return undefined;
+    }),
+  );
+});
