@@ -290,7 +290,7 @@ export function seedPartners(): PartnerRecord[] {
   return [
     { id: "arctic", name: "Arctic Comfort HVAC", category: "HVAC", initials: "AC", phone: "801-555-0142", website: "arcticcomfort.com", rating: 4.9, reviews: 214, discount: "10% off", meta: "Licensed · Insured", about: "Family-owned HVAC.", endorsement: null, assignedCount: 15, status: "Active" },
     { id: "flowpro", name: "Flow Pro Plumbing", category: "Plumber", initials: "FP", phone: "801-555-0287", website: "flowpro.com", rating: 4.9, reviews: 158, discount: "15% off", meta: "Licensed", about: "Master plumbers.", endorsement: null, assignedCount: 15, status: "Active" },
-    { id: "summit", name: "Summit Roofing Co.", category: "Roofer", initials: "SR", phone: "801-555-0394", website: "summitroofing.com", rating: 4.8, reviews: 121, discount: null, meta: "Licensed", about: "Roof inspections.", endorsement: null, assignedCount: 11, status: "Active" },
+    { id: "summit", name: "Summit Roofing Co.", category: "Roofer", initials: "SR", phone: "801-555-0394", website: "summitroofing.com", rating: 4.8, reviews: 121, discount: null, meta: "Licensed", about: "Roof inspections.", endorsement: null, assignedCount: 8, status: "Active" },
     { id: "greenleaf", name: "Green Leaf Landscaping", category: "Landscaper", initials: "GL", phone: "801-555-0521", website: "greenleafslc.com", rating: 4.7, reviews: 88, discount: null, meta: "Insured", about: "Seasonal landscaping.", endorsement: null, assignedCount: 6, status: "Draft" },
   ];
 }
@@ -465,8 +465,11 @@ export function loadAgentExtras(): AgentPortalExtras {
       tasks: store.agent.tasks?.length ? store.agent.tasks : seeded.tasks,
       bulkMessages: store.agent.bulkMessages?.length ? store.agent.bulkMessages : seeded.bulkMessages,
       textConsents: store.agent.textConsents?.length ? store.agent.textConsents : seeded.textConsents,
+      partners: (store.agent.partners?.length ? store.agent.partners : seeded.partners).map((partner) =>
+        partner.id === "summit" && partner.assignedCount === 11 ? { ...partner, assignedCount: 8 } : partner,
+      ),
     };
-    if (next.plan !== store.agent.plan || !store.agent.tasks || !store.agent.bulkMessages || !store.agent.textConsents) {
+    if (next.plan !== store.agent.plan || !store.agent.tasks || !store.agent.bulkMessages || !store.agent.textConsents || store.agent.partners?.some((partner) => partner.id === "summit" && partner.assignedCount === 11)) {
       writeStore({ ...store, agent: next });
     }
     return next;

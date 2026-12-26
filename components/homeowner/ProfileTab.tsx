@@ -77,6 +77,7 @@ export function ProfileTab({
       <MemberEditor
         member={member}
         home={bundle.homes.find((item) => item.id === member.home_id) ?? home}
+        agentName={bundle.agent?.full_name ?? "Rylar Masco"}
         onBack={() => setView("shared")}
         onReload={onReload}
       />
@@ -1245,11 +1246,13 @@ function InviteMemberModal({
 function MemberEditor({
   member,
   home,
+  agentName,
   onBack,
   onReload,
 }: {
   member: SharedAccessMember;
   home: Home | null;
+  agentName: string;
   onBack: () => void;
   onReload: () => Promise<void>;
 }) {
@@ -1324,7 +1327,7 @@ function MemberEditor({
       <div className="sl">Notifications</div>
       <div className="card">
         <ToggleRow label="Maintenance reminders" sub="Forward task due reminders to this member" checked={draft.notify_maint} onChange={(notify_maint) => setDraft({ ...draft, notify_maint })} />
-        <ToggleRow label="Agent tips & posts" sub="Forward market updates from your agent" checked={draft.notify_agent} onChange={(notify_agent) => setDraft({ ...draft, notify_agent })} />
+        <ToggleRow label="Agent tips & posts" sub={`Forward market updates from ${agentName || "Rylar Masco"}`} checked={draft.notify_agent} onChange={(notify_agent) => setDraft({ ...draft, notify_agent })} />
         <ToggleRow label="Equity alerts" sub="Notify when home value changes significantly" checked={draft.notify_equity} onChange={(notify_equity) => setDraft({ ...draft, notify_equity })} />
       </div>
       {member.status === "joined" ? (
@@ -1400,9 +1403,38 @@ function ToggleRow({ label, sub, checked, onChange }: { label: string; sub: stri
   );
 }
 
+function isDemoRylar(agent: HomeownerBundle["agent"]) {
+  return !agent || agent.id === "demo-agent" || agent.email === "rylar@mascorealty.com" || agent.full_name === "Rylar Masco";
+}
+
+function displayAgentPhone(phone?: string | null) {
+  if (!phone || phone === "801-555-0199" || phone === "(801) 555-0182" || phone === "(801) 555-0199") return "(435) 340-1453";
+  return phone;
+}
+
+function agentTelHref(phone?: string | null) {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (!digits || digits === "8015550199" || digits === "8015550182" || digits === "4353401453") return "tel:+14353401453";
+  if (digits.length === 10) return `tel:+1${digits}`;
+  if (digits.length === 11 && digits.startsWith("1")) return `tel:+${digits}`;
+  return `tel:${digits}`;
+}
+
+function agentSmsHref(phone?: string | null) {
+  return agentTelHref(phone).replace("tel:", "sms:");
+}
+
 function AgentProfileView({ agent, onBack }: { agent: HomeownerBundle["agent"]; onBack: () => void }) {
   const [copied, setCopied] = useState(false);
   const id = "HW-AGT-4821";
+  const demoRylar = isDemoRylar(agent);
+  const phone = displayAgentPhone(agent?.phone);
+  const website = agent?.website || "https://www.mascorealty.com/";
+  const websiteLabel = website.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const office = agent?.office_address || (demoRylar ? "10459 S Temple Dr #102, South Jordan, UT 84095" : null);
+  const serviceAreas = agent?.service_areas || (demoRylar ? "South Jordan, Salt Lake, Utah, Davis & Weber counties" : null);
+  const showEmail = Boolean(agent?.email) && !demoRylar;
+  const firstName = (agent?.full_name ?? "Rylar Masco").split(" ")[0] || "Rylar";
   return (
     <div className="tab active" id="tab-profile">
       <div className="phd-back">
@@ -1415,7 +1447,7 @@ function AgentProfileView({ agent, onBack }: { agent: HomeownerBundle["agent"]; 
           </div>
           <div>
             <div style={{ color: "#fff", fontSize: 16, fontWeight: 600 }}>{agent?.full_name ?? "Rylar Masco"}</div>
-            <div style={{ color: "rgba(255,255,255,.6)", fontSize: 12, marginTop: 2 }}>{agent?.company ?? "Masco Realty"}</div>
+            <div style={{ color: "rgba(255,255,255,.6)", fontSize: 12, marginTop: 2 }}>{agent?.company ?? "Masco Realty | Utah Key Real Estate"}</div>
           </div>
         </div>
       </div>
@@ -1423,36 +1455,59 @@ function AgentProfileView({ agent, onBack }: { agent: HomeownerBundle["agent"]; 
       <div className="card">
         <div className="info-row">
           <span className="info-label">Phone</span>
-          <span className="info-val">{agent?.phone ?? "(801) 555-0182"}</span>
+          <span className="info-val">{phone}</span>
         </div>
-        <div className="info-row">
-          <span className="info-label">Email</span>
-          <span className="info-val">{agent?.email ?? "rylar@mascorealty.com"}</span>
-        </div>
-        <div className="info-row">
+        {showEmail ? (
+          <div className="info-row">
+            <span className="info-label">Email</span>
+            <span className="info-val">{agent?.email}</span>
+          </div>
+        ) : null}
+        <a className="info-row" href={website.startsWith("http") ? website : `https://${website}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
           <span className="info-label">Website</span>
-          <span className="info-val" style={{ color: "#C4694A" }}>
-            mascorealty.com
+          <span className="info-val" style={{ color: "#C4694A", fontSize: 12 }}>
+            {websiteLabel}
           </span>
-        </div>
+        </a>
+        {office ? (
+          <div className="info-row">
+            <span className="info-label">Office</span>
+            <span className="info-val" style={{ fontSize: 12, textAlign: "right" }}>
+              {office.includes(",") ? (
+                <>
+                  {office.split(",")[0]}
+                  <br />
+                  {office.split(",").slice(1).join(",").trim()}
+                </>
+              ) : (
+                office
+              )}
+            </span>
+          </div>
+        ) : null}
+        {serviceAreas ? (
+          <div className="info-row">
+            <span className="info-label">Service areas</span>
+            <span className="info-val" style={{ fontSize: 12, textAlign: "right", maxWidth: "62%" }}>
+              {serviceAreas}
+            </span>
+          </div>
+        ) : null}
       </div>
       <div style={{ display: "flex", gap: 8, margin: "0 14px 10px" }}>
-        <a className="pill-btn" href={`tel:${agent?.phone ?? "8015550182"}`}>
+        <a className="pill-btn" href={agentTelHref(agent?.phone)} style={{ textDecoration: "none" }}>
           Call
         </a>
-        <a className="pill-btn" href={`sms:${agent?.phone ?? "8015550182"}`}>
+        <a className="pill-btn" href={agentSmsHref(agent?.phone)} style={{ textDecoration: "none" }}>
           Text
         </a>
-        <a className="pill-btn" href={`mailto:${agent?.email ?? "rylar@mascorealty.com"}`}>
-          Email
-        </a>
-        <a className="pill-btn" href="https://mascorealty.com" target="_blank" rel="noreferrer">
+        <a className="pill-btn" href={website.startsWith("http") ? website : `https://${website}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
           Website
         </a>
       </div>
       <div className="sl">Toft agent ID</div>
       <div className="card card-pad">
-        <QrBlock value={`${getLiveAppUrl()}/signup?agent=${id}`} size={140} label="Scan to connect" />
+        <QrBlock value={`${getLiveAppUrl()}/signup?agent=${id}`} size={140} label={`Scan to connect with ${firstName}`} />
         <div className="qr-id" style={{ textAlign: "center", marginTop: 8 }}>
           {id}
         </div>

@@ -109,8 +109,13 @@ function seedHomeowner(): DemoState {
     email: "rylar@mascorealty.com",
     full_name: "Rylar Masco",
     role: "agent",
-    company: "Masco Realty",
-    phone: "801-555-0199",
+    company: "Masco Realty | Utah Key Real Estate",
+    phone: "(435) 340-1453",
+    title: "Real Estate Agent",
+    website: "https://www.mascorealty.com/",
+    bio: "Serving South Jordan and Salt Lake, Utah, Davis, and Weber counties.",
+    office_address: "10459 S Temple Dr #102, South Jordan, UT 84095",
+    service_areas: "South Jordan, Salt Lake, Utah, Davis & Weber counties",
     onboarding_completed: true,
     created_at: nowISO(),
   };
@@ -469,8 +474,13 @@ function seedAgent(): DemoState {
     email: "rylar@mascorealty.com",
     full_name: "Rylar Masco",
     role: "agent",
-    company: "Masco Realty",
-    phone: "801-555-0199",
+    company: "Masco Realty | Utah Key Real Estate",
+    phone: "(435) 340-1453",
+    title: "Real Estate Agent",
+    website: "https://www.mascorealty.com/",
+    bio: "Serving South Jordan and Salt Lake, Utah, Davis, and Weber counties.",
+    office_address: "10459 S Temple Dr #102, South Jordan, UT 84095",
+    service_areas: "South Jordan, Salt Lake, Utah, Davis & Weber counties",
     onboarding_completed: true,
     created_at: nowISO(),
   };
@@ -659,6 +669,24 @@ export function lookupDemoInvite(token: string) {
   };
 }
 
+function refreshDemoAgentProfile(profile: Profile | null | undefined, seeded: Profile | null | undefined): Profile | null {
+  if (!profile) return seeded ?? null;
+  if (profile.id !== "demo-agent" && profile.full_name !== "Rylar Masco") return profile;
+  const next = { ...profile };
+  if (!next.company || next.company === "Masco Realty") next.company = "Masco Realty | Utah Key Real Estate";
+  if (!next.phone || next.phone === "801-555-0199" || next.phone === "(801) 555-0182" || next.phone === "(801) 555-0199") {
+    next.phone = "(435) 340-1453";
+  }
+  if (!next.title || next.title === "Licensed Real Estate Agent") next.title = "Real Estate Agent";
+  if (!next.website || next.website === "mascorealty.com") next.website = "https://www.mascorealty.com/";
+  if (!next.bio || next.bio === "Helping families find their forever homes in the Salt Lake Valley.") {
+    next.bio = "Serving South Jordan and Salt Lake, Utah, Davis, and Weber counties.";
+  }
+  if (!next.office_address) next.office_address = "10459 S Temple Dr #102, South Jordan, UT 84095";
+  if (!next.service_areas) next.service_areas = "South Jordan, Salt Lake, Utah, Davis & Weber counties";
+  return next;
+}
+
 function hydrate(state: DemoState): DemoState {
   const seeded = seedFor(state.role);
   const homes = state.homes?.length ? state.homes : state.home ? [state.home, ...(seeded.homes.filter((item) => item.id !== state.home?.id))] : seeded.homes;
@@ -684,6 +712,8 @@ function hydrate(state: DemoState): DemoState {
     serviceLogs: state.serviceLogs?.length ? state.serviceLogs : seeded.serviceLogs,
     inviteCode: state.inviteCode || seeded.inviteCode,
     lender: state.lender ?? seeded.lender,
+    profile: refreshDemoAgentProfile(state.profile, seeded.profile) ?? seeded.profile,
+    agent: refreshDemoAgentProfile(state.agent, seeded.agent),
     agentConnected: state.agentConnected ?? seeded.agentConnected,
     lenderConnected: state.lenderConnected ?? seeded.lenderConnected,
     tasks: (state.tasks?.length ? state.tasks : seeded.tasks).map((task) => withComputedStatus(task)),

@@ -23,7 +23,7 @@ import {
 } from "@/lib/portal-store";
 import type { AgentBundle, AgentClient, AgentInvite, MessageThread } from "@/lib/types";
 import type { AgentTask, BulkMessage, NotifyItem } from "@/lib/phase5-types";
-import { AGENT_PLAN_KEYS, BILLING_PLANS, type BillingPlanKey } from "@/lib/billing-plans";
+import { AGENT_PLAN_KEYS, BILLING_PLANS, agentPlanFromStored, type BillingPlanKey } from "@/lib/billing-plans";
 import { canCallBillingApi, openBillingPortal, startCheckout } from "@/lib/billing-client";
 import { isDemoSession } from "@/lib/demo-store";
 import { HelpButton } from "@/components/support/HelpButton";
@@ -280,8 +280,7 @@ export function AgentPortal() {
         </div>
       </aside>
       <div className="agent-main">
-        {!composerOpen ? (
-          <div className="agent-topbar">
+        <div className="agent-topbar">
             <div className="agent-topbar-title">{titles[tab]}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <NotificationBell
@@ -295,12 +294,12 @@ export function AgentPortal() {
                   }
                 }}
               />
+              <HelpButton role="agent" userId={bundle.profile.id} name={bundle.profile.full_name || "Agent"} email={bundle.profile.email} screen={tab} />
               {tab === "clients" ? <button type="button" className="agent-topbar-btn" onClick={() => setInviteOpen(true)}>+ Add a client</button> : null}
               {tab === "partners" ? <button type="button" className="agent-topbar-btn" onClick={() => setPartnerEdit({ id: "", name: "", category: "HVAC", initials: "NP", phone: "", website: "", rating: 5, reviews: 0, discount: null, meta: "", about: "", endorsement: null, assignedCount: 0, status: "Active" })}>+ Add partner</button> : null}
               {tab === "messages" ? <button type="button" className="agent-topbar-btn" onClick={() => { setComposerDraft(null); setComposerOpen(true); setMsgPane("bulk"); }}>+ Bulk message</button> : null}
             </div>
           </div>
-        ) : null}
         <div className="agent-content">
           {tab === "today" && !composerOpen ? (
             <div className="agent-tab-view active" data-testid="agent-today">
@@ -629,6 +628,7 @@ export function AgentPortal() {
                   <div style={{ padding: "20px 24px" }}>
                     <div style={{ fontSize: 22, fontWeight: 700 }}>{extras.plan}</div>
                     <div style={{ fontSize: 13, color: "#8C8478", margin: "4px 0 16px" }}>{extras.plan === "Essentials" ? "$79/month" : extras.plan === "Pro" ? "$149/month" : extras.plan === "Elite" ? "$299/month" : "Custom"} · Next billing Jun 1</div>
+                    <ClientsUsedMeter plan={extras.plan} clientCount={clients.length} />
                     <button type="button" className="agent-topbar-btn" onClick={() => setUpgradePlan(extras.plan === "Pro" ? "Elite" : "Pro")}>Change plan</button>
                   </div>
                 </div>
@@ -754,7 +754,6 @@ export function AgentPortal() {
         onSignOut={async () => { await signOutEverywhere(); router.push("/login"); }}
       />
       <Toast message={toast} onDone={() => setToast(null)} />
-      <HelpButton role="agent" userId={bundle.profile.id} name={bundle.profile.full_name || "Agent"} email={bundle.profile.email} screen={tab} />
     </div>
   );
 }
@@ -1011,13 +1010,14 @@ function InviteModal({ onClose, onToast, onCreated }: { onClose: () => void; onT
 }
 
 function AgentProfile({ profile, photoRef, onSave }: { profile: AgentBundle["profile"]; photoRef: React.RefObject<HTMLInputElement | null>; onSave: (patch: Partial<AgentBundle["profile"]>) => Promise<void> }) {
+  const demo = isDemoSession();
   const [name, setName] = useState(profile.full_name ?? "");
-  const [title, setTitle] = useState(profile.title ?? "Licensed Real Estate Agent");
-  const [company, setCompany] = useState(profile.company ?? "");
-  const [email, setEmail] = useState(profile.email ?? "");
-  const [phone, setPhone] = useState(profile.phone ?? "");
-  const [website, setWebsite] = useState(profile.website ?? "mascorealty.com");
-  const [bio, setBio] = useState(profile.bio ?? "Helping families find their forever homes in the Salt Lake Valley.");
+  const [title, setTitle] = useState(profile.title && profile.title !== "Licensed Real Estate Agent" ? profile.title : "Real Estate Agent");
+  const [company, setCompany] = useState(profile.company === "Masco Realty" || (!profile.company && demo) ? "Masco Realty | Utah Key Real Estate" : (profile.company ?? ""));
+  const [email, setEmail] = useState(demo ? "" : (profile.email ?? ""));
+  const [phone, setPhone] = useState(profile.phone && profile.phone !== "801-555-0199" && profile.phone !== "(801) 555-0182" ? profile.phone : demo ? "(435) 340-1453" : (profile.phone ?? ""));
+  const [website, setWebsite] = useState(profile.website && profile.website !== "mascorealty.com" ? profile.website : demo ? "https://www.mascorealty.com/" : (profile.website ?? ""));
+  const [bio, setBio] = useState(profile.bio && profile.bio !== "Helping families find their forever homes in the Salt Lake Valley." ? profile.bio : demo ? "Serving South Jordan and Salt Lake, Utah, Davis, and Weber counties." : (profile.bio ?? ""));
   const [color, setColor] = useState(profile.brand_color ?? "#22303E");
   const [autoAccept, setAutoAccept] = useState(profile.auto_accept ?? true);
   const [photo, setPhoto] = useState(profile.photo_url ?? "");
@@ -1040,7 +1040,7 @@ function AgentProfile({ profile, photoRef, onSave }: { profile: AgentBundle["pro
           <Field label="Full name" value={name} onChange={setName} />
           <Field label="Title" value={title} onChange={setTitle} />
           <Field label="Brokerage" value={company} onChange={setCompany} />
-          <Field label="Email" value={email} onChange={setEmail} />
+          <Field label="Email" value={email} onChange={setEmail} placeholder="Add email" />
           <Field label="Phone" value={phone} onChange={setPhone} />
           <Field label="Website" value={website} onChange={setWebsite} />
           <div className="profile-field"><div className="profile-field-label">Bio</div><textarea className="profile-field-textarea" value={bio} onChange={(e) => setBio(e.target.value)} /></div>
@@ -1050,6 +1050,17 @@ function AgentProfile({ profile, photoRef, onSave }: { profile: AgentBundle["pro
             <div className="profile-field-title">Brand color</div>
             <div className="color-picker-row">
               {BRAND_COLORS.map((item) => <button key={item} type="button" className={`color-swatch ${color === item ? "sel" : ""}`} style={{ background: item }} onClick={() => setColor(item)} />)}
+            </div>
+            <div className="brand-preview-card" id="brand-preview" style={{ marginTop: 14 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ width: 42, height: 42, borderRadius: "50%", background: color || "#C4694A", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 14, fontWeight: 600, flexShrink: 0 }}>
+                  {initials(name, "RM")}
+                </div>
+                <div>
+                  <div className="brand-preview-name">{name || "Rylar Masco"}</div>
+                  <div className="brand-preview-brokerage">{company || "Masco Realty | Utah Key Real Estate"}</div>
+                </div>
+              </div>
             </div>
           </div>
           <div className="profile-field-group">
@@ -1066,8 +1077,38 @@ function AgentProfile({ profile, photoRef, onSave }: { profile: AgentBundle["pro
   );
 }
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <div className="profile-field"><div className="profile-field-label">{label}</div><input className="profile-field-input" value={value} onChange={(e) => onChange(e.target.value)} /></div>;
+function Field({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string }) {
+  return <div className="profile-field"><div className="profile-field-label">{label}</div><input className="profile-field-input" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} /></div>;
+}
+
+function ClientsUsedMeter({ plan, clientCount }: { plan: AgentPortalExtras["plan"]; clientCount: number }) {
+  const planKey = agentPlanFromStored(plan);
+  const planLimit = BILLING_PLANS[planKey].clientLimit;
+  if (planLimit == null) {
+    return (
+      <div style={{ background: "#F4F2EE", borderRadius: 10, padding: "14px 16px", marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+          <span style={{ fontSize: 13, color: "#3D4B5C" }}>Clients used</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: "#22303E" }}>{clientCount} clients</span>
+        </div>
+      </div>
+    );
+  }
+  const remaining = Math.max(0, planLimit - clientCount);
+  const width = Math.min(100, Math.round((clientCount / planLimit) * 100));
+  const upgradeCopy = plan === "Elite" ? "" : " Upgrade to Elite for up to 750 clients.";
+  return (
+    <div style={{ background: "#F4F2EE", borderRadius: 10, padding: "14px 16px", marginBottom: 16 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+        <span style={{ fontSize: 13, color: "#3D4B5C" }}>Clients used</span>
+        <span style={{ fontSize: 13, fontWeight: 600, color: "#22303E" }}>{clientCount} of {planLimit}</span>
+      </div>
+      <div style={{ background: "#EDE9E2", borderRadius: 20, height: 8, overflow: "hidden" }}>
+        <div style={{ background: "#C4694A", height: "100%", width: `${width}%`, borderRadius: 20 }} />
+      </div>
+      <div style={{ fontSize: 11, color: "#8C8478", marginTop: 6 }}>{remaining} slots remaining.{upgradeCopy}</div>
+    </div>
+  );
 }
 
 function PartnerModal({ partner, onClose, onSave }: { partner: PartnerRecord; onClose: () => void; onSave: (partner: PartnerRecord) => void }) {
