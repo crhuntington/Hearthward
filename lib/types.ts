@@ -9,6 +9,20 @@ export type PropertyType = "Primary" | "Rental" | "Vacation";
 export type MemberRole = "Owner" | "Partner" | "Family" | "Tenant" | "Property Manager";
 export type MemberStatus = "pending" | "joined" | "cancelled";
 export type ServiceKind = "DIY" | "Pro service" | "Repair" | "Inspection";
+export type ServiceEntryType = "diy" | "pro" | "repair" | "inspection";
+
+export type ServiceFile = {
+  id: string;
+  entry_id: string;
+  home_id: string;
+  storage_path: string;
+  file_name: string;
+  mime_type: string | null;
+  size_bytes: number;
+  created_at: string;
+  signed_url?: string | null;
+  file_data?: string | null;
+};
 
 export type Profile = {
   id: string;
@@ -138,12 +152,19 @@ export type ServiceLog = {
   id: string;
   home_id: string;
   system_id: string;
+  system_key?: string | null;
+  custom_appliance_id?: string | null;
   title: string;
   notes: string | null;
   service_date: string | null;
   cost: number | null;
+  cost_cents?: number | null;
+  provider?: string | null;
   kind: ServiceKind;
+  type?: ServiceEntryType;
+  files?: ServiceFile[];
   created_at: string;
+  updated_at?: string;
 };
 
 export type HomeDocument = {

@@ -2,13 +2,10 @@
 
 import { useMemo, useState } from "react";
 import {
-  addServiceLog,
   addSystemTask,
-  deleteServiceLog,
   removeMaintenanceTask,
   resetSystemSchedule,
   updateMaintenanceTask,
-  updateServiceLog,
   updateSystemDetails,
 } from "@/lib/data";
 import {
@@ -18,10 +15,8 @@ import {
   frequencySelectValue,
 } from "@/lib/catalog";
 import { calcNextDue, formatDisplayDate, todayISO } from "@/lib/dates";
-import { ConfirmModal, Toast } from "@/components/portal/shared";
-import type { HomeSystem, MaintenanceTask, ServiceKind, ServiceLog } from "@/lib/types";
-
-const KINDS: ServiceKind[] = ["DIY", "Pro service", "Repair", "Inspection"];
+import { ServiceLogPanel } from "@/components/homeowner/ServiceLogPanel";
+import type { HomeSystem, MaintenanceTask, ServiceLog } from "@/lib/types";
 
 const CHIMNEY_TYPES = ["Wood-burning masonry", "Prefab/factory-built", "Gas direct-vent", "Pellet stove", "Other"];
 const FLUE_LINERS = ["Clay tile", "Stainless steel", "Cast-in-place", "Unlined", "Unknown"];
@@ -100,10 +95,7 @@ export function SystemDetail({
     ...(system.details ?? {}),
   });
   const [photos, setPhotos] = useState<string[]>(system.photos ?? []);
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
   const [addingTask, setAddingTask] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
 
   async function save() {
     await updateSystemDetails(system.id, {
@@ -176,62 +168,16 @@ export function SystemDetail({
         onToggleAdd={() => setAddingTask((value) => !value)}
         onReload={onReload}
       />
-      <div className="asl">Service log</div>
-      <div className="afc" style={{ overflow: "visible" }}>
-        {logs.map((log) => (
-          <div key={log.id} className="slog-entry">
-            <div className="slog-dot-wrap">
-              <div className="slog-dot" style={{ background: log.kind === "DIY" ? "#3B6D11" : "#C4694A" }} />
-            </div>
-            <div className="slog-content">
-              <div className="slog-date">{formatDisplayDate(log.service_date)}</div>
-              <div className="slog-title">{log.title}</div>
-              <div className="slog-note">{log.notes}</div>
-              {editing === log.id ? (
-                <ServiceLogEditor
-                  log={log}
-                  onCancel={() => setEditing(null)}
-                  onSaved={async () => {
-                    setEditing(null);
-                    await onReload();
-                  }}
-                  onDeleted={async () => {
-                    setEditing(null);
-                    await onReload();
-                    setToast("Entry deleted");
-                  }}
-                />
-              ) : null}
-            </div>
-            <span className={`slog-badge ${log.kind === "DIY" ? "slog-diy" : "slog-pro"}`}>{log.kind === "Pro service" ? "Pro" : log.kind}</span>
-            <button
-              type="button"
-              className="slog-edit-btn"
-              onClick={() => setEditing(log.id)}
-              style={{ position: "static", fontSize: 16, color: "#8C8478", padding: "0 4px", minWidth: 32, minHeight: 32 }}
-            >
-              ✎
-            </button>
-          </div>
-        ))}
-        <button type="button" className="slog-toggle" onClick={() => setAdding((value) => !value)} style={{ width: "100%", border: "none" }}>
-          <span className="slog-toggle-label">+ Add service entry</span>
-        </button>
-        {adding ? (
-          <AddServiceForm
-            homeId={system.home_id}
-            systemId={system.id}
-            onSaved={async () => {
-              setAdding(false);
-              await onReload();
-            }}
-          />
-        ) : null}
-      </div>
+      <ServiceLogPanel
+        homeId={system.home_id}
+        systemId={system.id}
+        systemKey={system.system_key}
+        logs={logs}
+        onReload={onReload}
+      />
       <button type="button" className="asave" onClick={() => void save()}>
         Save
       </button>
-      <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
 }
@@ -551,99 +497,3 @@ function AddScheduleTaskForm({ homeId, systemId, onSaved }: { homeId: string; sy
   );
 }
 
-function AddServiceForm({ homeId, systemId, onSaved }: { homeId: string; systemId: string; onSaved: () => Promise<void> }) {
-  const [title, setTitle] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [cost, setCost] = useState("");
-  const [notes, setNotes] = useState("");
-  const [kind, setKind] = useState<ServiceKind>("DIY");
-  return (
-    <div className="slog-add-form">
-      <input className="slog-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What was done? e.g. Annual tune-up" />
-      <div style={{ display: "flex", gap: 7, marginBottom: 7 }}>
-        <input className="slog-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ marginBottom: 0, flex: 1 }} />
-        <input className="slog-input" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="Cost" style={{ marginBottom: 0, width: 100, flex: "none" }} />
-      </div>
-      <textarea className="slog-textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes, technician name, parts replaced..." />
-      <div className="slog-type-row">
-        {KINDS.map((item) => (
-          <button key={item} type="button" className={`slog-type-btn ${kind === item ? "sel" : ""}`} onClick={() => setKind(item)}>
-            {item}
-          </button>
-        ))}
-      </div>
-      <button
-        type="button"
-        className="slog-save-btn"
-        onClick={async () => {
-          if (!title.trim()) return;
-          await addServiceLog({ homeId, systemId, title, notes, serviceDate: date, cost: cost ? Number(cost) : null, kind });
-          await onSaved();
-        }}
-      >
-        Save entry
-      </button>
-    </div>
-  );
-}
-
-function ServiceLogEditor({
-  log,
-  onCancel,
-  onSaved,
-  onDeleted,
-}: {
-  log: ServiceLog;
-  onCancel: () => void;
-  onSaved: () => Promise<void>;
-  onDeleted: () => Promise<void>;
-}) {
-  const [title, setTitle] = useState(log.title);
-  const [date, setDate] = useState(log.service_date ?? "");
-  const [notes, setNotes] = useState(log.notes ?? "");
-  const [kind, setKind] = useState<ServiceKind>(log.kind);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  return (
-    <div className="slog-edit-form">
-      <input className="slog-edit-input" value={title} onChange={(e) => setTitle(e.target.value)} />
-      <input className="slog-edit-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      <textarea className="slog-edit-textarea" value={notes} onChange={(e) => setNotes(e.target.value)} />
-      <div className="slog-type-row">
-        {KINDS.map((item) => (
-          <button key={item} type="button" className={`slog-type-btn ${kind === item ? "sel" : ""}`} onClick={() => setKind(item)}>
-            {item}
-          </button>
-        ))}
-      </div>
-      <div className="slog-edit-actions">
-        <button
-          type="button"
-          className="slog-edit-save"
-          onClick={async () => {
-            await updateServiceLog(log.id, { title, service_date: date, notes, kind });
-            await onSaved();
-          }}
-        >
-          Save
-        </button>
-        <button type="button" className="slog-edit-cancel" onClick={onCancel}>
-          Cancel
-        </button>
-        <button type="button" className="slog-edit-delete" onClick={() => setConfirmDelete(true)}>
-          Delete
-        </button>
-      </div>
-      <ConfirmModal
-        open={confirmDelete}
-        title="Delete this service entry?"
-        body="It comes off the service log."
-        confirmLabel="Delete"
-        onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => {
-          setConfirmDelete(false);
-          void deleteServiceLog(log.id).then(() => onDeleted());
-        }}
-      />
-    </div>
-  );
-}

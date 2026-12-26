@@ -8,6 +8,7 @@ import { GettingStarted } from "@/components/homeowner/GettingStarted";
 import { GuidedTour, TOUR_STOP_COUNT } from "@/components/homeowner/GuidedTour";
 import { ProfileTab } from "@/components/homeowner/ProfileTab";
 import { PhotoSlots, SystemDetail } from "@/components/homeowner/SystemDetail";
+import { ServiceDraftFields, collectPendingFiles, type PendingFile } from "@/components/homeowner/ServiceLogPanel";
 import { InstallModal } from "@/components/InstallPanel";
 import { HelpButton } from "@/components/support/HelpButton";
 import { BOOSTERS } from "@/lib/boosters";
@@ -16,6 +17,8 @@ import {
   addAppliance,
   addCustomTask,
   addHomePartner,
+  addServiceLog,
+  uploadServiceFile,
   dismissChecklist,
   markTaskDone,
   markTourDone,
@@ -32,9 +35,17 @@ import {
 } from "@/lib/data";
 import { calcNextDue, currentSeason, formatDisplayDate, formatDisplayDateTime, greetingForHour, todayISO } from "@/lib/dates";
 import { initials, money, monthlyPayment, pct } from "@/lib/money";
+import {
+  formatCostCents,
+  logsForAppliance,
+  logsForSystem,
+  parseCostInput,
+  serviceTotals,
+  yearsWithEntries,
+} from "@/lib/service-log";
 import { PARTNER_CATEGORIES, PARTNER_FORM_CATEGORIES } from "@/lib/partners";
 import { useHomeowner } from "@/lib/useHomeowner";
-import type { Appliance, Home, HomeSystem, MaintenanceTask, Partner, ServiceLog, TaskHistoryEvent } from "@/lib/types";
+import type { Appliance, Home, HomeSystem, MaintenanceTask, Partner, ServiceKind, ServiceLog, TaskHistoryEvent } from "@/lib/types";
 
 type Tab = "home" | "maint" | "value" | "partners" | "profile";
 
@@ -486,6 +497,7 @@ function MaintTab({
   const [applianceDetail, setApplianceDetail] = useState<Appliance | null>(null);
   const [addTask, setAddTask] = useState(false);
   const [addApp, setAddApp] = useState(false);
+  const [costYear, setCostYear] = useState<number | "all">("all");
 
   const enabledIds = new Set(bundleSystems.filter((system) => system.enabled).map((system) => system.id));
   const systemMap = new Map(bundleSystems.map((system) => [system.id, system]));
@@ -501,13 +513,43 @@ function MaintTab({
     return task.due_date > monthEnd && task.due_date <= nextEnd;
   });
   const history = [...historyEvents].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+  const costYears = yearsWithEntries(serviceLogs);
+  const costLogs = costYear === "all" ? serviceLogs : serviceLogs.filter((log) => (log.service_date ?? "").startsWith(String(costYear)));
+  const costSummary = serviceTotals(costLogs);
+  const costRows = [
+    ...bundleSystems.map((system) => {
+      const logs = logsForSystem(costLogs, system);
+      return {
+        id: system.id,
+        name: system.name,
+        kind: "system" as const,
+        totalCents: serviceTotals(logs).totalCents,
+        count: logs.length,
+        system,
+      };
+    }),
+    ...appliances.map((appliance) => {
+      const logs = logsForAppliance(costLogs, appliance);
+      return {
+        id: appliance.id,
+        name: appliance.name,
+        kind: "appliance" as const,
+        totalCents: serviceTotals(logs).totalCents,
+        count: logs.length,
+        appliance,
+      };
+    }),
+  ]
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.totalCents - a.totalCents || b.count - a.count);
+  const maxCost = Math.max(1, ...costRows.map((row) => row.totalCents));
 
   if (detail) {
     return (
       <SystemDetail
         system={detail}
         tasks={tasks.filter((task) => task.system_id === detail.id)}
-        logs={serviceLogs.filter((log) => log.system_id === detail.id)}
+        logs={logsForSystem(serviceLogs, detail)}
         onBack={() => setDetail(null)}
         onReload={onReload}
       />
@@ -519,7 +561,7 @@ function MaintTab({
       <ApplianceDetail
         appliance={applianceDetail}
         tasks={tasks.filter((task) => task.system_id === applianceDetail.id)}
-        logs={serviceLogs.filter((log) => log.system_id === applianceDetail.id)}
+        logs={logsForAppliance(serviceLogs, applianceDetail)}
         onBack={() => setApplianceDetail(null)}
         onReload={onReload}
       />
@@ -671,6 +713,53 @@ function MaintTab({
 
       {inner === "history" ? (
         <div id="view-history" style={{ padding: "0 0 20px" }}>
+          <div className="slog-costs">
+            <div style={{ padding: "14px 14px 8px" }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: "#22303E" }}>Service costs</div>
+              <div style={{ fontSize: 12, color: "#8C8478" }}>Totals from every service log in your home</div>
+            </div>
+            <div className="slog-year-row">
+              <button type="button" className={`s-tab ${costYear === "all" ? "active" : ""}`} onClick={() => setCostYear("all")}>
+                All time
+              </button>
+              {costYears.map((year) => (
+                <button key={year} type="button" className={`s-tab ${costYear === year ? "active" : ""}`} onClick={() => setCostYear(year)}>
+                  {year}
+                </button>
+              ))}
+            </div>
+            <div className="slog-summary">
+              <div>
+                <span>Total spent</span>
+                <b>{formatCostCents(costSummary.totalCents) || "$0"}</b>
+              </div>
+              <div>
+                <span>Services</span>
+                <b>{costSummary.count}</b>
+              </div>
+            </div>
+            {costRows.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                className="slog-cost-row"
+                onClick={() => {
+                  if (row.kind === "system") setDetail(row.system);
+                  else setApplianceDetail(row.appliance);
+                }}
+              >
+                <div className="slog-cost-row-top">
+                  <span>{row.name}</span>
+                  <b>{formatCostCents(row.totalCents) || "$0"}</b>
+                </div>
+                <div className="slog-cost-bar">
+                  <i style={{ width: `${Math.max(8, Math.round((row.totalCents / maxCost) * 100))}%` }} />
+                </div>
+                <div className="slog-cost-count">{row.count} {row.count === 1 ? "service" : "services"}</div>
+              </button>
+            ))}
+            {costRows.length === 0 ? <div className="slog-empty">No service costs logged yet.</div> : null}
+          </div>
           <div style={{ padding: "14px 14px 8px" }}>
             <div style={{ fontSize: 15, fontWeight: 700, color: "#22303E" }}>Completion history</div>
             <div style={{ fontSize: 12, color: "#8C8478" }}>A log of all completed maintenance tasks</div>
@@ -1432,9 +1521,16 @@ function AddApplianceForm({ homeId, onClose, onSaved }: { homeId: string; onClos
   const [diy, setDiy] = useState<"DIY" | "Pro">("DIY");
   const [lastServiced, setLastServiced] = useState("");
   const [serviceNotes, setServiceNotes] = useState("");
+  const [serviceTitle, setServiceTitle] = useState("");
+  const [serviceCost, setServiceCost] = useState("");
+  const [serviceProvider, setServiceProvider] = useState("");
+  const [serviceKind, setServiceKind] = useState<ServiceKind>("DIY");
+  const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
+  const [serviceError, setServiceError] = useState<string | null>(null);
   const [warranty, setWarranty] = useState("");
   const days = freq === "custom" ? Number(customDays) || 0 : Number(freq);
   const nextDue = calcNextDue(start, days);
+  const serviceFilled = Boolean(serviceTitle.trim() || lastServiced || serviceNotes.trim() || serviceCost.trim() || serviceProvider.trim() || pendingFiles.length);
   return (
     <Sheet title="Add custom appliance" onClose={onClose}>
       <PhotoSlots photos={photos} onChange={setPhotos} name={name || "Appliance"} />
@@ -1477,8 +1573,29 @@ function AddApplianceForm({ homeId, onClose, onSaved }: { homeId: string; onClos
           Pro
         </button>
       </div>
-      <input className="login-input" style={{ marginTop: 8 }} type="date" value={lastServiced} onChange={(e) => setLastServiced(e.target.value)} />
-      <textarea className="caf-textarea" style={{ marginTop: 8 }} placeholder="Service notes" value={serviceNotes} onChange={(e) => setServiceNotes(e.target.value)} />
+      <div className="asl" style={{ paddingLeft: 0 }}>Service log</div>
+      <ServiceDraftFields
+        title={serviceTitle}
+        date={lastServiced || todayISO()}
+        cost={serviceCost}
+        provider={serviceProvider}
+        notes={serviceNotes}
+        kind={serviceKind}
+        pending={pendingFiles}
+        error={serviceError}
+        onTitle={setServiceTitle}
+        onDate={setLastServiced}
+        onCost={setServiceCost}
+        onProvider={setServiceProvider}
+        onNotes={setServiceNotes}
+        onKind={setServiceKind}
+        onAddFiles={(list) => {
+          const result = collectPendingFiles(list, pendingFiles, 0);
+          setPendingFiles(result.next);
+          setServiceError(result.error);
+        }}
+        onRemovePending={(key) => setPendingFiles((current) => current.filter((item) => item.key !== key))}
+      />
       <label className="input-label" style={{ marginTop: 8 }}>
         Warranty expiry
       </label>
@@ -1488,6 +1605,21 @@ function AddApplianceForm({ homeId, onClose, onSaved }: { homeId: string; onClos
         className="login-btn"
         onClick={async () => {
           if (!name.trim()) return;
+          if (serviceFilled) {
+            if (!serviceTitle.trim() && !serviceNotes.trim()) {
+              setServiceError("Add what was done.");
+              return;
+            }
+            if (!(lastServiced || todayISO())) {
+              setServiceError("Add the date.");
+              return;
+            }
+            const parsed = parseCostInput(serviceCost);
+            if (!parsed.ok) {
+              setServiceError(parsed.error);
+              return;
+            }
+          }
           const appliance = await addAppliance({
             home_id: homeId,
             name,
@@ -1513,6 +1645,29 @@ function AddApplianceForm({ homeId, onClose, onSaved }: { homeId: string; onClos
               frequency: frequencyLabel(days, freq === "custom"),
               season: currentSeason(),
             });
+          }
+          if (serviceFilled) {
+            const parsed = parseCostInput(serviceCost);
+            const entry = await addServiceLog({
+              homeId,
+              systemId: appliance.id,
+              customApplianceId: appliance.id,
+              title: serviceTitle.trim() || serviceNotes.trim() || `${name} serviced`,
+              notes: serviceNotes.trim() || undefined,
+              serviceDate: lastServiced || todayISO(),
+              costCents: parsed.ok ? parsed.cents : null,
+              provider: serviceProvider.trim() || null,
+              kind: serviceKind,
+            });
+            for (const item of pendingFiles) {
+              try {
+                await uploadServiceFile(entry.id, item.file);
+              } catch (uploadError) {
+                setServiceError(uploadError instanceof Error ? uploadError.message : `${item.file.name} could not be uploaded.`);
+                await onSaved();
+                return;
+              }
+            }
           }
           await onSaved();
           onClose();

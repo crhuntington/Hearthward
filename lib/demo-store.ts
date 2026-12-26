@@ -22,7 +22,7 @@ import type {
 import { defaultsForRole } from "@/lib/access";
 import { seedAgentBroadcasts, seedAgentMessages, seedLenderInquiries, seedLenderMessages, seedPortalClients } from "@/lib/portal-store";
 
-const STORAGE_KEY = "toft.demo.state.v5";
+const STORAGE_KEY = "toft.demo.state.v6";
 const SESSION_KEY = "toft.demo.session";
 const INVITE_KEY = "toft.pendingInvite";
 
@@ -293,22 +293,59 @@ function seedHomeowner(): DemoState {
       id: "slog-1",
       home_id: home.id,
       system_id: "sys-furnace",
-      title: "Annual tune-up",
+      system_key: "furnace",
+      title: "Furnace tune-up",
       notes: "Cleaned heat exchanger, checked igniter, replaced capacitor.",
       service_date: "2023-10-14",
       cost: 189,
+      cost_cents: 18900,
+      provider: "Wasatch Heating",
       kind: "Pro service",
+      type: "pro",
+      files: [
+        {
+          id: "sfile-1",
+          entry_id: "slog-1",
+          home_id: home.id,
+          storage_path: "demo/sample-receipt.svg",
+          file_name: "furnace-tune-up-receipt.svg",
+          mime_type: "image/svg+xml",
+          size_bytes: 1800,
+          created_at: nowISO(),
+          signed_url: "/demo/sample-receipt.svg",
+        },
+      ],
       created_at: nowISO(),
     },
     {
       id: "slog-2",
       home_id: home.id,
-      system_id: "sys-furnace",
+      system_id: "sys-filter",
+      system_key: "filter",
       title: "Filter replaced",
       notes: "3M Filtrete MERV-11.",
       service_date: "2024-01-08",
-      cost: 28,
+      cost: 24,
+      cost_cents: 2400,
       kind: "DIY",
+      type: "diy",
+      files: [],
+      created_at: nowISO(),
+    },
+    {
+      id: "slog-3",
+      home_id: home.id,
+      system_id: "sys-ac",
+      system_key: "ac",
+      title: "AC tune-up",
+      notes: "Rinsed condenser coils and checked refrigerant pressures.",
+      service_date: "2024-05-20",
+      cost: 165,
+      cost_cents: 16500,
+      provider: "Wasatch Heating",
+      kind: "Pro service",
+      type: "pro",
+      files: [],
       created_at: nowISO(),
     },
   ];

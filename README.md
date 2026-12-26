@@ -35,7 +35,7 @@ Home-screen icons live in `public/icons/` (`icon-192.png`, `icon-512.png`, maska
 cp .env.example .env.local
 ```
 
-3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `002_full_app_schema.sql`, `003_properties_shared_access.sql`, `004_homeowner_parity.sql`, `005_portal_parity.sql`, `006_phase1_auth_security.sql`, `007_phase2_admin_accounts.sql`, `008_phase3_billing.sql`, `009_phase4_support.sql`, and `010_phase5_agent_lender_fixes.sql`, in the SQL editor.
+3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `002_full_app_schema.sql`, `003_properties_shared_access.sql`, `004_homeowner_parity.sql`, `005_portal_parity.sql`, `006_phase1_auth_security.sql`, `007_phase2_admin_accounts.sql`, `008_phase3_billing.sql`, `009_phase4_support.sql`, `010_phase5_agent_lender_fixes.sql`, and `011_change2_service_log.sql`, in the SQL editor.
 4. In Supabase Auth, enable Email provider. For the fastest local loop, you can disable email confirmation.
 5. Paste the project URL and anon key into `.env.local`.
 6. Install and run:
@@ -56,7 +56,7 @@ Open [http://localhost:3000](http://localhost:3000). If the keys are missing, us
 
 ## Database migration
 
-The schema lives in `supabase/migrations/001_initial_schema.sql` through `010_phase5_agent_lender_fixes.sql`. All ten files are idempotent. `010` adds agent tasks, bulk messages, text consent, agent partners, home members, and sales reps with RLS. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. `003` adds multi-property fields, shared access members, document vault metadata, and system service logs. `004` adds homeowner parity columns such as document file payloads, task schedule fields, history events, household memberships, and onboarding profile fields. `005` adds the admin role and portal state. `006` adds setup/password columns, blocks public admin sign-up, and prevents clients from changing `profiles.role`. `007` adds admin account fields, `admin_roles`, and an immutable `audit_log`. `008` adds `billing_customers`, `billing_invoices`, and `stripe_events` with RLS. `009` adds support tickets, messages, tags, and settings with RLS. Customers can read only their own tickets and only customer/admin/bot messages. Internal notes and events never leave the server. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
+The schema lives in `supabase/migrations/001_initial_schema.sql` through `011_change2_service_log.sql`. All eleven files are idempotent. `010` adds agent tasks, bulk messages, text consent, agent partners, home members, and sales reps with RLS. `011` adds household-only `service_entries` and `service_files`, copies existing `system_service_logs` rows without deleting them, and creates the private `service-files` storage bucket. Agents and lenders cannot read service costs or files. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. `003` adds multi-property fields, shared access members, document vault metadata, and system service logs. `004` adds homeowner parity columns such as document file payloads, task schedule fields, history events, household memberships, and onboarding profile fields. `005` adds the admin role and portal state. `006` adds setup/password columns, blocks public admin sign-up, and prevents clients from changing `profiles.role`. `007` adds admin account fields, `admin_roles`, and an immutable `audit_log`. `008` adds `billing_customers`, `billing_invoices`, and `stripe_events` with RLS. `009` adds support tickets, messages, tags, and settings with RLS. Customers can read only their own tickets and only customer/admin/bot messages. Internal notes and events never leave the server. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
 
 - `profiles`
 - `homes`
@@ -66,6 +66,8 @@ The schema lives in `supabase/migrations/001_initial_schema.sql` through `010_ph
 - `agent_invites`
 - `shared_access_members`
 - `system_service_logs`
+- `service_entries`
+- `service_files`
 - `home_documents`
 - `billing_customers`
 - `billing_invoices`

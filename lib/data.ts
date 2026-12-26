@@ -32,6 +32,7 @@ import { sanitizePublicRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { canCallHomeownerApi, deleteHomeMember, inviteHomeMember, patchHomeMember } from "@/lib/agent-api";
+import { dollarsFromCents, kindToType, normalizeServiceLog } from "@/lib/service-log";
 import type {
   AgentBundle,
   AgentInvite,
@@ -53,6 +54,7 @@ import type {
   Profile,
   PropertyType,
   Role,
+  ServiceFile,
   ServiceKind,
   ServiceLog,
   SharedAccessMember,
@@ -513,8 +515,24 @@ async function loadHomeExtrasBundle(
     documents = fallback.documents;
   }
   try {
-    const { data, error } = await supabase.from("system_service_logs").select("*").eq("home_id", homeId);
-    if (!error && data) serviceLogs = data as ServiceLog[];
+    if (canCallHomeownerApi()) {
+      const response = await fetch(`/api/homeowner/service-entries?home_id=${encodeURIComponent(homeId)}`, { credentials: "include" });
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok && Array.isArray(payload.entries)) {
+        serviceLogs = (payload.entries as ServiceLog[]).map((item) => normalizeServiceLog(item));
+      } else {
+        const { data, error } = await supabase.from("service_entries").select("*").eq("home_id", homeId);
+        if (!error && data) {
+          serviceLogs = (data as ServiceLog[]).map((item) => normalizeServiceLog(item));
+        } else {
+          const legacy = await supabase.from("system_service_logs").select("*").eq("home_id", homeId);
+          if (!legacy.error && legacy.data) serviceLogs = (legacy.data as ServiceLog[]).map((item) => normalizeServiceLog(item));
+        }
+      }
+    } else {
+      const { data, error } = await supabase.from("system_service_logs").select("*").eq("home_id", homeId);
+      if (!error && data) serviceLogs = (data as ServiceLog[]).map((item) => normalizeServiceLog(item));
+    }
   } catch {
     serviceLogs = fallback.serviceLogs;
   }
@@ -1925,32 +1943,79 @@ export async function addDocument(input: {
 export async function addServiceLog(input: {
   homeId: string;
   systemId: string;
+  systemKey?: string | null;
+  customApplianceId?: string | null;
   title: string;
   notes?: string;
   serviceDate?: string;
   cost?: number | null;
+  costCents?: number | null;
+  provider?: string | null;
   kind: ServiceKind;
 }): Promise<ServiceLog> {
-  const log: ServiceLog = {
+  const cents = input.costCents !== undefined ? input.costCents : input.cost == null ? null : Math.round(input.cost * 100);
+  const log = normalizeServiceLog({
     id: newDemoId(),
     home_id: input.homeId,
     system_id: input.systemId,
+    system_key: input.systemKey ?? null,
+    custom_appliance_id: input.customApplianceId ?? null,
     title: input.title,
     notes: input.notes ?? null,
     service_date: input.serviceDate ?? new Date().toISOString().slice(0, 10),
-    cost: input.cost ?? null,
+    cost: dollarsFromCents(cents),
+    cost_cents: cents,
+    provider: input.provider ?? null,
     kind: input.kind,
+    type: kindToType(input.kind),
+    files: [],
     created_at: new Date().toISOString(),
-  };
+  });
   if (isDemoSession()) {
     mutateDemo((state) => ({ ...state, serviceLogs: [log, ...(state.serviceLogs ?? [])] }));
     return log;
   }
+  if (canCallHomeownerApi()) {
+    const response = await fetch("/api/homeowner/service-entries", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        home_id: input.homeId,
+        system_key: input.systemKey ?? null,
+        custom_appliance_id: input.customApplianceId ?? null,
+        title: input.title,
+        service_date: log.service_date,
+        cost_cents: cents,
+        provider: input.provider ?? null,
+        notes: input.notes ?? null,
+        type: kindToType(input.kind),
+        kind: input.kind,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Unable to save the service entry.");
+    return normalizeServiceLog({ ...(payload.entry as ServiceLog), system_id: input.systemId });
+  }
   try {
     const supabase = requireSupabase();
-    const { data, error } = await supabase.from("system_service_logs").insert(log).select("*").single();
+    const { data, error } = await supabase
+      .from("service_entries")
+      .insert({
+        home_id: input.homeId,
+        system_key: input.systemKey ?? null,
+        custom_appliance_id: input.customApplianceId ?? null,
+        title: input.title,
+        service_date: log.service_date,
+        cost_cents: cents,
+        provider: input.provider ?? null,
+        notes: input.notes ?? null,
+        type: kindToType(input.kind),
+      })
+      .select("*")
+      .single();
     if (error) throw error;
-    return data as ServiceLog;
+    return normalizeServiceLog({ ...(data as ServiceLog), system_id: input.systemId });
   } catch {
     mutateFallback((state) => ({ ...state, serviceLogs: [log, ...state.serviceLogs] }));
     return log;
@@ -1958,21 +2023,55 @@ export async function addServiceLog(input: {
 }
 
 export async function updateServiceLog(id: string, patch: Partial<ServiceLog>) {
+  const nextPatch: Partial<ServiceLog> = { ...patch };
+  if (patch.kind) nextPatch.type = kindToType(patch.kind);
+  if (patch.cost_cents !== undefined) nextPatch.cost = dollarsFromCents(patch.cost_cents);
+  else if (patch.cost !== undefined) nextPatch.cost_cents = patch.cost == null ? null : Math.round(patch.cost * 100);
   if (isDemoSession()) {
     mutateDemo((state) => ({
       ...state,
-      serviceLogs: (state.serviceLogs ?? []).map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      serviceLogs: (state.serviceLogs ?? []).map((item) => (item.id === id ? normalizeServiceLog({ ...item, ...nextPatch, id: item.id, home_id: item.home_id, title: nextPatch.title ?? item.title }) : item)),
     }));
+    return;
+  }
+  if (canCallHomeownerApi()) {
+    const response = await fetch(`/api/homeowner/service-entries/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: nextPatch.title,
+        service_date: nextPatch.service_date,
+        cost_cents: nextPatch.cost_cents,
+        provider: nextPatch.provider,
+        notes: nextPatch.notes,
+        type: nextPatch.type,
+        kind: nextPatch.kind,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Unable to update the service entry.");
     return;
   }
   try {
     const supabase = requireSupabase();
-    const { error } = await supabase.from("system_service_logs").update(patch).eq("id", id);
+    const { error } = await supabase
+      .from("service_entries")
+      .update({
+        title: nextPatch.title,
+        service_date: nextPatch.service_date,
+        cost_cents: nextPatch.cost_cents,
+        provider: nextPatch.provider,
+        notes: nextPatch.notes,
+        type: nextPatch.type,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id);
     if (error) throw error;
   } catch {
     mutateFallback((state) => ({
       ...state,
-      serviceLogs: state.serviceLogs.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      serviceLogs: state.serviceLogs.map((item) => (item.id === id ? { ...item, ...nextPatch } : item)),
     }));
   }
 }
@@ -1985,13 +2084,83 @@ export async function deleteServiceLog(id: string) {
     }));
     return;
   }
+  if (canCallHomeownerApi()) {
+    const response = await fetch(`/api/homeowner/service-entries/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Unable to delete the service entry.");
+    return;
+  }
   try {
     const supabase = requireSupabase();
-    const { error } = await supabase.from("system_service_logs").delete().eq("id", id);
+    const { error } = await supabase.from("service_entries").delete().eq("id", id);
     if (error) throw error;
   } catch {
     mutateFallback((state) => ({ ...state, serviceLogs: state.serviceLogs.filter((item) => item.id !== id) }));
   }
+}
+
+export async function uploadServiceFile(entryId: string, file: File): Promise<ServiceFile> {
+  if (isDemoSession()) {
+    const dataUrl = await readFileAsDataUrl(file);
+    const saved: ServiceFile = {
+      id: newDemoId(),
+      entry_id: entryId,
+      home_id: "",
+      storage_path: `demo/${entryId}/${file.name}`,
+      file_name: file.name,
+      mime_type: file.type || null,
+      size_bytes: file.size,
+      created_at: new Date().toISOString(),
+      signed_url: dataUrl,
+      file_data: dataUrl,
+    };
+    mutateDemo((state) => ({
+      ...state,
+      serviceLogs: (state.serviceLogs ?? []).map((item) =>
+        item.id === entryId ? { ...item, home_id: item.home_id, files: [...(item.files ?? []), { ...saved, home_id: item.home_id }] } : item,
+      ),
+    }));
+    return { ...saved, home_id: "" };
+  }
+  const form = new FormData();
+  form.set("entry_id", entryId);
+  form.set("file", file);
+  const response = await fetch("/api/homeowner/service-files", { method: "POST", credentials: "include", body: form });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || `${file.name} could not be uploaded.`);
+  return payload.file as ServiceFile;
+}
+
+export async function deleteServiceFile(id: string, entryId?: string) {
+  if (isDemoSession()) {
+    mutateDemo((state) => ({
+      ...state,
+      serviceLogs: (state.serviceLogs ?? []).map((item) =>
+        item.id === entryId || (item.files ?? []).some((file) => file.id === id)
+          ? { ...item, files: (item.files ?? []).filter((file) => file.id !== id) }
+          : item,
+      ),
+    }));
+    return;
+  }
+  const response = await fetch(`/api/homeowner/service-files/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || "Unable to delete the file.");
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error(`${file.name} could not be read.`));
+    reader.readAsDataURL(file);
+  });
 }
 
 export async function resetSystemSchedule(homeId: string, systemId: string, systemKey: string) {
