@@ -29,6 +29,7 @@ import { isDemoSession } from "@/lib/demo-store";
 import { HelpButton } from "@/components/support/HelpButton";
 import { LegalLinks } from "@/components/LegalLinks";
 import { PartnerForm } from "@/components/partners/PartnerForm";
+import { AgentRequestsCard } from "@/components/agent/AgentRequestsCard";
 import {
   canCallAgentApi,
   createAgentPartner,
@@ -310,6 +311,7 @@ export function AgentPortal() {
                 <button type="button" className="agent-quick-btn" onClick={() => setInviteOpen(true)}>Add a client</button>
                 <button type="button" className="agent-quick-btn" onClick={() => { setTaskClientId(null); setTaskOpen(true); }}>Add a task</button>
               </div>
+              <AgentRequestsCard onToast={setToast} />
               <div className="agent-today-grid">
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   <div className="agent-card">

@@ -140,6 +140,7 @@ export type AdminUser = {
 export type AdminSettings = {
   trialDays: number;
   graceDays: number;
+  coverageGraceDays: number;
   autoApproveDays: number;
   adminEmail: string;
   twoFactorEnabled: boolean;
@@ -617,6 +618,7 @@ export function seedAdmin(): AdminState {
     settings: {
       trialDays: 14,
       graceDays: 7,
+      coverageGraceDays: 7,
       autoApproveDays: 7,
       adminEmail: "alex@toft.com",
       twoFactorEnabled: true,
@@ -638,7 +640,15 @@ function isCurrentAdminState(value: unknown): value is AdminState {
 
 export function loadAdminState(): AdminState {
   const store = readStore();
-  if (isCurrentAdminState(store.admin)) return store.admin;
+  if (isCurrentAdminState(store.admin)) {
+    return {
+      ...store.admin,
+      settings: {
+        ...store.admin.settings,
+        coverageGraceDays: store.admin.settings.coverageGraceDays ?? 7,
+      },
+    };
+  }
   const seeded = seedAdmin();
   writeStore({ ...store, admin: seeded });
   return seeded;

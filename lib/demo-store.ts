@@ -26,6 +26,10 @@ const STORAGE_KEY = "toft.demo.state.v6";
 const SESSION_KEY = "toft.demo.session";
 const INVITE_KEY = "toft.pendingInvite";
 
+function roleStorageKey(role: DemoRole) {
+  return `${STORAGE_KEY}.${role}`;
+}
+
 function nowISO() {
   return new Date().toISOString();
 }
@@ -634,8 +638,8 @@ export function getDemoRole(): DemoRole | null {
 
 export function startDemoSession(role: DemoRole, options?: { onboarding?: boolean; fullName?: string; email?: string }) {
   window.localStorage.setItem(SESSION_KEY, role);
-  const existing = readRaw();
-  if (!existing || existing.role !== role || options?.onboarding) {
+  const existing = readRoleRaw(role) ?? (readRaw()?.role === role ? readRaw() : null);
+  if (!existing || options?.onboarding) {
     const seeded = seedFor(role);
     writeState(
       options?.onboarding
@@ -652,7 +656,9 @@ export function startDemoSession(role: DemoRole, options?: { onboarding?: boolea
           }
         : seeded,
     );
+    return;
   }
+  writeState(existing);
 }
 
 export function switchDemoRole(role: DemoRole) {
@@ -666,7 +672,7 @@ export function clearDemoSession() {
 export function readDemoState(): DemoState | null {
   const role = getDemoRole();
   if (!role) return null;
-  const state = readRaw();
+  const state = readRoleRaw(role) ?? (readRaw()?.role === role ? readRaw() : null);
   if (!state || state.role !== role) {
     const seeded = seedFor(role);
     writeState(seeded);
@@ -773,8 +779,19 @@ function readRaw(): DemoState | null {
   }
 }
 
+function readRoleRaw(role: DemoRole): DemoState | null {
+  try {
+    const raw = window.localStorage.getItem(roleStorageKey(role));
+    return raw ? (JSON.parse(raw) as DemoState) : null;
+  } catch {
+    return null;
+  }
+}
+
 function writeState(state: DemoState) {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const encoded = JSON.stringify(state);
+  window.localStorage.setItem(STORAGE_KEY, encoded);
+  window.localStorage.setItem(roleStorageKey(state.role), encoded);
 }
 
 export function mutateDemo(mutator: (state: DemoState) => DemoState): DemoState {

@@ -32,6 +32,8 @@ import { sanitizePublicRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { canCallHomeownerApi, deleteHomeMember, inviteHomeMember, patchHomeMember } from "@/lib/agent-api";
+import { connectCodeError, isValidConnectCode as isValidConnectCodeFormat, normalizeConnectCode } from "@/lib/connect-code";
+import { connectPartner, disconnectPartner, syncDemoCoverageFromConnections } from "@/lib/coverage-client";
 import { dollarsFromCents, kindToType, normalizeServiceLog } from "@/lib/service-log";
 import type {
   AgentBundle,
@@ -2325,6 +2327,12 @@ export async function resetSystemSchedule(homeId: string, systemId: string, syst
 }
 
 export async function setAgentConnected(connected: boolean, toftId?: string) {
+  if (connected) {
+    const code = normalizeConnectCode(toftId);
+    if (!isValidConnectCodeFormat(code, "agent")) {
+      throw new Error(connectCodeError("agent"));
+    }
+  }
   if (isDemoSession()) {
     mutateDemo((state) => ({
       ...state,
@@ -2347,11 +2355,17 @@ export async function setAgentConnected(connected: boolean, toftId?: string) {
           }
         : state.agent,
     }));
+    syncDemoCoverageFromConnections();
     return;
   }
   const bundle = await loadHomeownerBundle();
   if (!bundle.home) return;
-  await updateHome(bundle.home.id, { agent_connected: connected });
+  if (connected) {
+    await connectPartner("agent", normalizeConnectCode(toftId), bundle.home.id);
+  } else {
+    await disconnectPartner("agent", bundle.home.id);
+    await updateHome(bundle.home.id, { agent_connected: false, agent_id: null });
+  }
   mutateFallback((state) => ({
     ...state,
     connections: {
@@ -2359,32 +2373,32 @@ export async function setAgentConnected(connected: boolean, toftId?: string) {
       [bundle.home!.id]: { ...state.connections[bundle.home!.id], agentConnected: connected },
     },
   }));
-  if (connected && toftId) {
-    try {
-      const supabase = requireSupabase();
-      const { data } = await supabase.from("profiles").select("*").eq("role", "agent").limit(1).maybeSingle();
-      if (data) await updateHome(bundle.home.id, { agent_id: (data as Profile).id, agent_connected: true });
-    } catch {
-      // Connecting by Toft ID still updates local connection state.
-    }
-  }
 }
 
 export async function setLenderConnected(connected: boolean, toftId?: string) {
+  if (connected) {
+    const code = normalizeConnectCode(toftId);
+    if (!isValidConnectCodeFormat(code, "lender")) {
+      throw new Error(connectCodeError("lender"));
+    }
+  }
   if (isDemoSession()) {
     mutateDemo((state) => ({
       ...state,
       lenderConnected: connected,
       lender: connected ? state.lender ?? DEFAULT_LENDER : state.lender,
     }));
+    syncDemoCoverageFromConnections();
     return;
   }
   const bundle = await loadHomeownerBundle();
   if (!bundle.home) return;
-  await updateHome(bundle.home.id, {
-    lender_connected: connected,
-    lender_toft_id: toftId || bundle.home.lender_toft_id || DEFAULT_LENDER.toft_id,
-  });
+  if (connected) {
+    await connectPartner("lender", normalizeConnectCode(toftId), bundle.home.id);
+  } else {
+    await disconnectPartner("lender", bundle.home.id);
+    await updateHome(bundle.home.id, { lender_connected: false });
+  }
   mutateFallback((state) => ({
     ...state,
     connections: {
@@ -2392,7 +2406,7 @@ export async function setLenderConnected(connected: boolean, toftId?: string) {
       [bundle.home!.id]: {
         ...state.connections[bundle.home!.id],
         lenderConnected: connected,
-        lenderToftId: toftId,
+        lenderToftId: connected ? normalizeConnectCode(toftId) : state.connections[bundle.home!.id]?.lenderToftId,
       },
     },
   }));
@@ -2826,9 +2840,7 @@ export async function dismissChecklist() {
 }
 
 export function isValidConnectCode(code: string, kind: "agent" | "lender") {
-  const value = code.trim().toUpperCase();
-  if (kind === "agent") return /^HW-AGT-[A-Z0-9]{3,}$/.test(value);
-  return /^HW-LND-[A-Z0-9]{3,}$/.test(value);
+  return isValidConnectCodeFormat(code, kind);
 }
 
 export type { MessageThread };

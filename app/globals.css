@@ -2239,3 +2239,5 @@ a.pill-btn-primary {
 .legal-card p { font-size: 14px; color: #3D4B5C; line-height: 1.6; }
 .legal-card a { color: #C4694A; }
 .legal-kicker { font-size: 12px; font-weight: 700; color: #C4694A; letter-spacing: .04em; text-transform: uppercase; }
+.request-agent-card { margin: 0 14px 10px; }
+.coverage-status-box { width: calc(100% - 28px); }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { createServiceSupabase } from "@/lib/supabase/admin";
 import { getStripe, getWebhookSecret, stripeErrorResponse, stripeSandboxStatus } from "@/lib/stripe-server";
+import { reconcileHomeownerCoverage } from "@/lib/coverage-server";
 import {
   applyChargeRefund,
   cardFromCharge,
@@ -18,6 +19,33 @@ export const runtime = "nodejs";
 function asId(value: string | { id: string } | null | undefined): string | null {
   if (!value) return null;
   return typeof value === "string" ? value : value.id;
+}
+
+async function reconcileCoverageForBillingUser(
+  service: NonNullable<ReturnType<typeof createServiceSupabase>>,
+  userId: string,
+) {
+  const { data: profile } = await service.from("profiles").select("id, role, account_code").eq("id", userId).maybeSingle();
+  if (!profile) return;
+  if (profile.role === "homeowner") {
+    await reconcileHomeownerCoverage(service, userId);
+    return;
+  }
+  if (profile.role === "agent") {
+    const { data: homes } = await service.from("homes").select("owner_id").eq("agent_id", userId);
+    const ownerIds = [...new Set((homes ?? []).map((home) => String(home.owner_id)).filter(Boolean))];
+    for (const ownerId of ownerIds) {
+      await reconcileHomeownerCoverage(service, ownerId);
+    }
+    return;
+  }
+  if (profile.role === "lender" && profile.account_code) {
+    const { data: homes } = await service.from("homes").select("owner_id").eq("lender_toft_id", profile.account_code).eq("lender_connected", true);
+    const ownerIds = [...new Set((homes ?? []).map((home) => String(home.owner_id)).filter(Boolean))];
+    for (const ownerId of ownerIds) {
+      await reconcileHomeownerCoverage(service, ownerId);
+    }
+  }
 }
 
 export async function POST(request: Request) {
@@ -80,7 +108,10 @@ export async function POST(request: Request) {
       }
       case "customer.subscription.created":
       case "customer.subscription.updated": {
-        await syncSubscription(service, event.data.object as Stripe.Subscription);
+        const subscription = event.data.object as Stripe.Subscription;
+        await syncSubscription(service, subscription);
+        const userId = await findUserIdForCustomer(service, asId(subscription.customer), subscription.metadata?.user_id || null);
+        if (userId) await reconcileCoverageForBillingUser(service, userId);
         break;
       }
       case "customer.subscription.deleted": {
@@ -88,6 +119,7 @@ export async function POST(request: Request) {
         await syncSubscription(service, subscription);
         const userId = await findUserIdForCustomer(service, asId(subscription.customer), subscription.metadata?.user_id || null);
         if (userId) await updateProfileBilling(service, userId, subscription.metadata?.plan || null, "canceled");
+        if (userId) await reconcileCoverageForBillingUser(service, userId);
         break;
       }
       case "invoice.paid": {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { QrBlock } from "@/components/QrBlock";
 import { accessSummary, defaultsForRole, MEMBER_ROLES, propertyLabel, propertyMeta, roleChipClass } from "@/lib/access";
 import { getLiveAppUrl } from "@/lib/app-url";
@@ -22,8 +22,13 @@ import {
   updateMember,
 } from "@/lib/data";
 import { initials, money, monthlyPayment, pct } from "@/lib/money";
-import { HomeownerBillingActions } from "@/components/billing/HomeownerBillingActions";
 import { LegalLinks } from "@/components/LegalLinks";
+import { ConfirmModal } from "@/components/portal/shared";
+import { RequestAgentCard } from "@/components/homeowner/RequestAgentFlow";
+import { coverageBadgeFromBundle, SubscriptionPanel } from "@/components/homeowner/SubscriptionPanel";
+import { fetchCoverage } from "@/lib/coverage-client";
+import { removeCoverageExplanation } from "@/lib/coverage";
+import { connectCodeError } from "@/lib/connect-code";
 import type {
   ConnectedLender,
   DemoRole,
@@ -58,7 +63,16 @@ export function ProfileTab({
   const [view, setView] = useState<View>("main");
   const [memberId, setMemberId] = useState<string | null>(null);
   const [pdf, setPdf] = useState<HomeDocument | null>(null);
+  const [badge, setBadge] = useState(coverageBadgeFromBundle(bundle));
   const member = bundle.members.find((item) => item.id === memberId) ?? null;
+
+  useEffect(() => {
+    void fetchCoverage(bundle.home?.id)
+      .then((coverage) => setBadge(coverage.badge))
+      .catch(() => setBadge(coverageBadgeFromBundle(bundle)));
+    // coverageBadgeFromBundle only reads connection flags and names from the latest bundle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bundle.agentConnected, bundle.lenderConnected, bundle.home?.id, bundle.profile.id]);
 
   if (view === "shared") {
     return (
@@ -100,7 +114,7 @@ export function ProfileTab({
         <div>
           <div className="pro-name">{bundle.profile.full_name}</div>
           <div className="pro-email">{bundle.profile.email}</div>
-          <div className="pro-badge">{bundle.agentConnected ? "Covered by agent · Free" : "Homeowner"}</div>
+          <div className="pro-badge" data-testid="homeowner-plan-badge">{badge}</div>
         </div>
       </div>
 
@@ -115,25 +129,13 @@ export function ProfileTab({
       <LenderCard bundle={bundle} onOpen={() => setView("lender")} onReload={onReload} />
       <DocumentVault home={home} documents={bundle.documents} onReload={onReload} onOpen={setPdf} />
 
-      <div className="sl">Subscription</div>
-      {bundle.agentConnected || bundle.lenderConnected ? (
-        <div className="sub-free">
-          <div style={{ fontSize: 13, fontWeight: 600, color: "#3B6D11", marginBottom: 4 }}>Free / Covered · $0/month</div>
-          <div style={{ fontSize: 12, color: "#3B6D11", lineHeight: 1.5 }}>
-            {bundle.agentConnected
-              ? `${bundle.agent?.full_name ?? "Your agent"} is on Toft. Your Homeowner Basic plan is covered.`
-              : `${bundle.lender?.name ?? "Your lender"} is on Toft. Your Homeowner Basic plan is covered.`}
-          </div>
-        </div>
-      ) : (
-        <div className="card card-pad">
-          <div style={{ fontSize: 13, fontWeight: 600, color: "#22303E" }}>Homeowner Basic · $15.99/mo</div>
-          <div style={{ fontSize: 12, color: "#8C8478", marginTop: 4, lineHeight: 1.5 }}>
-            Free / Covered when your agent or lender is on Toft.
-          </div>
-          <HomeownerBillingActions />
-        </div>
-      )}
+      <SubscriptionPanel
+        bundle={bundle}
+        onReload={onReload}
+        onConnectLender={() => {
+          document.getElementById("lender-connect")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
 
       <div className="sl">Account</div>
       <div className="card">
@@ -602,7 +604,9 @@ function RefinanceModal({ onClose }: { onClose: () => void }) {
 
 function AgentCard({ bundle, onOpen, onReload }: { bundle: HomeownerBundle; onOpen: () => void; onReload: () => Promise<void> }) {
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [toftId, setToftId] = useState("HW-AGT-4821");
+  const [toftId, setToftId] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [graceDays, setGraceDays] = useState(7);
   return (
     <>
       <div className="sl">Real estate agent</div>
@@ -627,9 +631,10 @@ function AgentCard({ bundle, onOpen, onReload }: { bundle: HomeownerBundle; onOp
           <div style={{ padding: "0 16px 10px" }}>
             <button
               type="button"
-              onClick={async () => {
-                await setAgentConnected(false);
-                await onReload();
+              data-testid="remove-agent"
+              onClick={() => {
+                void fetchCoverage(bundle.home?.id).then((coverage) => setGraceDays(coverage.graceDays)).catch(() => undefined);
+                setConfirmRemove(true);
               }}
               style={{ fontSize: 11, color: "#8C8478", background: "none", border: "none", textDecoration: "underline" }}
             >
@@ -638,33 +643,57 @@ function AgentCard({ bundle, onOpen, onReload }: { bundle: HomeownerBundle; onOp
           </div>
         </div>
       ) : (
-        <ConnectCard
-          title="Connect your real estate agent"
-          subtitle="Enter your agent's Toft ID or scan their QR code. When connected, your subscription is completely free."
-          placeholder="Agent ID  e.g. HW-AGT-4821"
-          value={toftId}
-          onChange={setToftId}
-          freeBadge
-          inviteLabel="Invite my agent to Toft"
-          inviteOpen={inviteOpen}
-          onToggleInvite={() => setInviteOpen((value) => !value)}
-          inviteMessage="Hey! I'm using Toft to manage my home — it tracks maintenance, home value, and equity. If you join as a Pro agent my subscription is free and you get me as a connected client. Here's the link: toft.com/agents"
-          onConnect={async (code) => {
-            await setAgentConnected(true, code || toftId);
-            await onReload();
-          }}
-        />
+        <>
+          <RequestAgentCard bundle={bundle} onReload={onReload} onInviteInstead={() => setInviteOpen(true)} />
+          <ConnectCard
+            title="Connect your real estate agent"
+            subtitle="Enter your agent's Toft ID or scan their QR code. When connected, your subscription is completely free."
+            placeholder="Agent ID  e.g. HW-AGT-4821"
+            value={toftId}
+            onChange={setToftId}
+            freeBadge
+            inviteLabel="Invite my agent to Toft"
+            inviteOpen={inviteOpen}
+            onToggleInvite={() => setInviteOpen((value) => !value)}
+            inviteMessage="Hey! I'm using Toft to manage my home — it tracks maintenance, home value, and equity. If you join as a Pro agent my subscription is free and you get me as a connected client. Here's the link: toft.com/agents"
+            onConnect={async (code) => {
+              await setAgentConnected(true, code);
+              await onReload();
+            }}
+          />
+        </>
       )}
+      <ConfirmModal
+        open={confirmRemove}
+        title="Remove agent?"
+        body={removeCoverageExplanation({
+          kind: "agent",
+          agentConnected: bundle.agentConnected,
+          lenderConnected: bundle.lenderConnected,
+          agentName: bundle.agent?.full_name,
+          lenderName: bundle.lender?.name,
+          graceDays,
+        })}
+        confirmLabel="Remove agent"
+        onCancel={() => setConfirmRemove(false)}
+        onConfirm={async () => {
+          await setAgentConnected(false);
+          setConfirmRemove(false);
+          await onReload();
+        }}
+      />
     </>
   );
 }
 
 function LenderCard({ bundle, onOpen, onReload }: { bundle: HomeownerBundle; onOpen: () => void; onReload: () => Promise<void> }) {
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [toftId, setToftId] = useState("HW-LND-7392");
+  const [toftId, setToftId] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [graceDays, setGraceDays] = useState(7);
   return (
     <>
-      <div className="sl">Mortgage lender</div>
+      <div className="sl" id="lender-connect">Mortgage lender</div>
       {bundle.lenderConnected && bundle.lender ? (
         <div className="card">
           <button type="button" onClick={onOpen} style={{ width: "100%", background: "transparent", border: "none", textAlign: "left" }}>
@@ -688,9 +717,10 @@ function LenderCard({ bundle, onOpen, onReload }: { bundle: HomeownerBundle; onO
           <div style={{ padding: "0 16px 10px" }}>
             <button
               type="button"
-              onClick={async () => {
-                await setLenderConnected(false);
-                await onReload();
+              data-testid="remove-lender"
+              onClick={() => {
+                void fetchCoverage(bundle.home?.id).then((coverage) => setGraceDays(coverage.graceDays)).catch(() => undefined);
+                setConfirmRemove(true);
               }}
               style={{ fontSize: 11, color: "#8C8478", background: "none", border: "none", textDecoration: "underline" }}
             >
@@ -710,11 +740,30 @@ function LenderCard({ bundle, onOpen, onReload }: { bundle: HomeownerBundle; onO
           onToggleInvite={() => setInviteOpen((value) => !value)}
           inviteMessage="Hey! I'm using Toft to track my home equity and mortgage. If you join as a Pro lender you'll get auto-fill refinance inquiries from me and other clients. Here's the link: toft.com/lenders"
           onConnect={async (code) => {
-            await setLenderConnected(true, code || toftId);
+            await setLenderConnected(true, code);
             await onReload();
           }}
         />
       )}
+      <ConfirmModal
+        open={confirmRemove}
+        title="Remove lender?"
+        body={removeCoverageExplanation({
+          kind: "lender",
+          agentConnected: bundle.agentConnected,
+          lenderConnected: bundle.lenderConnected,
+          agentName: bundle.agent?.full_name,
+          lenderName: bundle.lender?.name,
+          graceDays,
+        })}
+        confirmLabel="Remove lender"
+        onCancel={() => setConfirmRemove(false)}
+        onConfirm={async () => {
+          await setLenderConnected(false);
+          setConfirmRemove(false);
+          await onReload();
+        }}
+      />
     </>
   );
 }
@@ -754,18 +803,21 @@ function ConnectCard({
         <div className="connect-card-title">{title}</div>
         <div className="connect-card-sub">{subtitle}</div>
         <div className="connect-id-row">
-          <input className="connect-id-input" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+          <input className="connect-id-input" data-testid={placeholder.toLowerCase().includes("lender") ? "lender-connect-id" : "agent-connect-id"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
           <button
             type="button"
             className="connect-id-btn"
+            data-testid={placeholder.toLowerCase().includes("lender") ? "lender-connect-btn" : "agent-connect-btn"}
             onClick={() => {
               const kind = placeholder.toLowerCase().includes("lender") ? "lender" : "agent";
               if (!isValidConnectCode(value, kind)) {
-                setScanError(kind === "agent" ? "Enter a valid agent code like HW-AGT-4821." : "Enter a valid lender code like HW-LND-7392.");
+                setScanError(connectCodeError(kind));
                 return;
               }
               setScanError(null);
-              void onConnect(value);
+              void onConnect(value.trim()).catch((err) => {
+                setScanError(err instanceof Error ? err.message : connectCodeError(kind));
+              });
             }}
           >
             Connect

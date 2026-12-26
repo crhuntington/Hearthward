@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { BillingTab } from "@/components/admin/BillingTab";
 import { CustomerDrawer } from "@/components/admin/CustomerDrawer";
 import { SupportSettingsCard } from "@/components/admin/SupportSettingsCard";
+import { AdminAgentRequestsCard } from "@/components/admin/AdminAgentRequestsCard";
+import { fetchCoverageGraceDays, saveCoverageGraceDays } from "@/lib/coverage-client";
 import { SupportTab, supportCounts } from "@/components/admin/SupportTab";
 import { Avatar, ModalShell, NavIcon, StatusPill, TypePill, activityTagClass, avatarColor } from "@/components/admin/admin-ui";
 import { PortalMobileNav } from "@/components/portal/MobileNav";
@@ -134,6 +136,9 @@ export function AdminPortal() {
     const local = loadAdminState();
     setState(local);
     setSettingsDraft(local.settings);
+    void fetchCoverageGraceDays()
+      .then((days) => setSettingsDraft((current) => (current ? { ...current, coverageGraceDays: days } : current)))
+      .catch(() => undefined);
     void fetchAdminSupport()
       .then((support) => {
         setSupportTickets(support.tickets);
@@ -310,6 +315,7 @@ export function AdminPortal() {
 
   function saveSettings() {
     persist((current) => ({ ...current, settings: settingsDraft! }));
+    void saveCoverageGraceDays(settingsDraft?.coverageGraceDays ?? 7).catch(() => undefined);
     log("Settings saved", "Platform", "Admin updated platform settings");
     setToast("Settings saved");
   }
@@ -684,6 +690,7 @@ export function AdminPortal() {
 
           {tab === "referrals" ? (
             <div className="admin-tab-view active">
+              <AdminAgentRequestsCard onToast={setToast} />
               <div className="admin-stat-grid">
                 <div className="admin-stat-card"><div className="admin-stat-label">Total referrals (month)</div><div className="admin-stat-val">18</div><div className="admin-stat-sub up">+6 vs last month</div></div>
                 <div className="admin-stat-card"><div className="admin-stat-label">Top referrer</div><div className="admin-stat-val" style={{ fontSize: 18 }}>Jake Mills</div><div className="admin-stat-sub">8 referrals this month</div></div>
@@ -790,6 +797,7 @@ export function AdminPortal() {
                 <div style={{ padding: 20 }}>
                   <label className="admin-settings-label">Default trial period (days)<input className="admin-settings-input" type="number" value={settingsDraft.trialDays} onChange={(event) => setSettingsDraft({ ...settingsDraft, trialDays: Number(event.target.value) })} /></label>
                   <label className="admin-settings-label">Grace period after payment failure (days)<input className="admin-settings-input" type="number" value={settingsDraft.graceDays} onChange={(event) => setSettingsDraft({ ...settingsDraft, graceDays: Number(event.target.value) })} /></label>
+                  <label className="admin-settings-label">Coverage grace period (days)<input className="admin-settings-input" data-testid="coverage-grace-days" type="number" value={settingsDraft.coverageGraceDays ?? 7} onChange={(event) => setSettingsDraft({ ...settingsDraft, coverageGraceDays: Number(event.target.value) })} /></label>
                   <label className="admin-settings-label">Auto-approve pending connections after (days)<input className="admin-settings-input" type="number" value={settingsDraft.autoApproveDays} onChange={(event) => setSettingsDraft({ ...settingsDraft, autoApproveDays: Number(event.target.value) })} /></label>
                   <button type="button" className="admin-topbar-btn" onClick={saveSettings}>Save settings</button>
                 </div>

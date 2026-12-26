@@ -8,6 +8,7 @@ import { GettingStarted } from "@/components/homeowner/GettingStarted";
 import { GuidedTour, TOUR_STOP_COUNT } from "@/components/homeowner/GuidedTour";
 import { PartnersPanel } from "@/components/homeowner/PartnersPanel";
 import { ProfileTab } from "@/components/homeowner/ProfileTab";
+import { RequestAgentCard } from "@/components/homeowner/RequestAgentFlow";
 import { PhotoSlots, SystemDetail } from "@/components/homeowner/SystemDetail";
 import { ServiceDraftFields, collectPendingFiles, type PendingFile } from "@/components/homeowner/ServiceLogPanel";
 import { InstallModal } from "@/components/InstallPanel";
@@ -157,7 +158,9 @@ export function HomeownerApp() {
             <HomeTab
               key={home?.id ?? "home"}
               firstName={firstName}
+              bundle={bundle}
               bundleAgent={bundle.agent}
+              onReload={reload}
               value={value}
               equity={equity}
               balance={balance}
@@ -330,6 +333,7 @@ export function HomeownerApp() {
 
 function HomeTab({
   firstName,
+  bundle,
   bundleAgent,
   value,
   equity,
@@ -343,9 +347,12 @@ function HomeTab({
   onSheet,
   onReplayTour,
   onDismissChecklist,
+  onReload,
 }: {
   firstName: string;
+  bundle: import("@/lib/types").HomeownerBundle;
   bundleAgent: { full_name: string | null; company: string | null; phone?: string | null } | null;
+  onReload: () => Promise<void>;
   value: number;
   equity: number;
   balance: number;
@@ -375,7 +382,12 @@ function HomeTab({
           <GettingStarted state={checklistState} onGo={onTab} onMessage={() => onSheet({ kind: "message" })} onReplay={onReplayTour} onDismiss={() => void onDismissChecklist()} />
         </div>
       ) : null}
-      {bundleAgent ? (
+      {!bundle.agentConnected ? (
+        <div style={{ padding: "10px 0 0" }}>
+          <RequestAgentCard bundle={bundle} onReload={onReload} onInviteInstead={() => onTab("profile")} />
+        </div>
+      ) : null}
+      {bundle.agentConnected && bundleAgent ? (
         <div className="agent-card">
           <div className="agent-card-label">
             <span>YOUR AGENT</span>
@@ -437,18 +449,22 @@ function HomeTab({
           </div>
         </div>
       </div>
-      <div className="sl">From your agent</div>
-      {posts.map((post) => (
-        <div className="agent-post" key={post.id}>
-          <div className="avatar" style={{ width: 30, height: 30, fontSize: 11, flexShrink: 0 }}>
-            {initials(bundleAgent?.full_name, "RM")}
-          </div>
-          <div>
-            <div className="post-text">{post.text}</div>
-            <div className="post-time">{post.time}</div>
-          </div>
-        </div>
-      ))}
+      {bundle.agentConnected ? (
+        <>
+          <div className="sl">From your agent</div>
+          {posts.map((post) => (
+            <div className="agent-post" key={post.id}>
+              <div className="avatar" style={{ width: 30, height: 30, fontSize: 11, flexShrink: 0 }}>
+                {initials(bundleAgent?.full_name, "RM")}
+              </div>
+              <div>
+                <div className="post-text">{post.text}</div>
+                <div className="post-time">{post.time}</div>
+              </div>
+            </div>
+          ))}
+        </>
+      ) : null}
       <div className="sl">Coming up</div>
       <div className="card">
         {tasks.map((task) => (
