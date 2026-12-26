@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DesktopStage } from "@/components/DesktopStage";
 import { ApplianceDetail } from "@/components/homeowner/ApplianceDetail";
 import { GettingStarted } from "@/components/homeowner/GettingStarted";
 import { GuidedTour, TOUR_STOP_COUNT } from "@/components/homeowner/GuidedTour";
+import { PartnersPanel } from "@/components/homeowner/PartnersPanel";
 import { ProfileTab } from "@/components/homeowner/ProfileTab";
 import { PhotoSlots, SystemDetail } from "@/components/homeowner/SystemDetail";
 import { ServiceDraftFields, collectPendingFiles, type PendingFile } from "@/components/homeowner/ServiceLogPanel";
@@ -16,7 +17,6 @@ import { FREQUENCY_OPTIONS, HOME_SYSTEMS, REMINDER_OPTIONS, SYSTEM_CATEGORIES, A
 import {
   addAppliance,
   addCustomTask,
-  addHomePartner,
   addServiceLog,
   uploadServiceFile,
   dismissChecklist,
@@ -43,9 +43,9 @@ import {
   serviceTotals,
   yearsWithEntries,
 } from "@/lib/service-log";
-import { PARTNER_CATEGORIES, PARTNER_FORM_CATEGORIES } from "@/lib/partners";
+import { isDemoSession } from "@/lib/demo-store";
 import { useHomeowner } from "@/lib/useHomeowner";
-import type { Appliance, Home, HomeSystem, MaintenanceTask, Partner, ServiceKind, ServiceLog, TaskHistoryEvent } from "@/lib/types";
+import type { Appliance, Home, HomeSystem, MaintenanceTask, ServiceKind, ServiceLog, TaskHistoryEvent } from "@/lib/types";
 
 type Tab = "home" | "maint" | "value" | "partners" | "profile";
 
@@ -211,7 +211,17 @@ export function HomeownerApp() {
               onSheet={setSheet}
             />
           ) : null}
-          {tab === "partners" && allowedTabs.partners ? <PartnersTab partners={bundle.partners} homeId={home?.id ?? ""} agentName={bundle.agent?.full_name ?? "your agent"} onReload={reload} /> : null}
+          {tab === "partners" && allowedTabs.partners ? (
+            <PartnersPanel
+              partners={bundle.partners}
+              homeId={home?.id ?? ""}
+              homeCity={home?.city}
+              homeState={home?.state}
+              agentName={bundle.agent?.full_name ?? "your agent"}
+              demo={isDemoSession()}
+              onReload={reload}
+            />
+          ) : null}
           {tab === "profile" && allowedTabs.profile ? (
             <ProfileTab
               key={home?.id ?? "profile"}
@@ -1198,177 +1208,6 @@ function ValueTab({
   );
 }
 
-function PartnersTab({
-  partners,
-  homeId,
-  agentName,
-  onReload,
-}: {
-  partners: Partner[];
-  homeId: string;
-  agentName: string;
-  onReload: () => Promise<void>;
-}) {
-  const [query, setQuery] = useState("");
-  const [cat, setCat] = useState("All");
-  const [active, setActive] = useState<Partner | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [quote, setQuote] = useState(false);
-  const [messageOpen, setMessageOpen] = useState(false);
-  const [partnerMessage, setPartnerMessage] = useState("");
-  const [partnerSent, setPartnerSent] = useState(false);
-  const filtered = partners.filter((partner) => {
-    const matchesCat = cat === "All" || partner.category === cat;
-    const matchesQuery = partner.name.toLowerCase().includes(query.toLowerCase());
-    return matchesCat && matchesQuery;
-  });
-  const mine = filtered.filter((partner) => partner.addedByMe);
-  const recommended = filtered.filter((partner) => !partner.addedByMe);
-
-  if (active) {
-    return (
-      <div className="tab active" id="tab-partners">
-        <div className="phd">
-          <button type="button" className="back-btn" onClick={() => setActive(null)} style={{ background: "none", border: "none", color: "#fff" }}>
-            ← Back
-          </button>
-          <div style={{ color: "#fff", fontSize: 16, fontWeight: 600, marginTop: 8 }}>{active.name}</div>
-          <div style={{ color: "rgba(255,255,255,.6)", fontSize: 12 }}>
-            {active.rating ? `${"★".repeat(Math.round(active.rating))} ${active.rating} · ${active.reviews} reviews` : active.meta}
-          </div>
-        </div>
-        {active.discount ? (
-          <div className="discount-card" style={{ marginTop: 8 }}>
-            <div className="discount-title">{active.discount} partner discount</div>
-            <div style={{ fontSize: 11, color: "#3B6D11", opacity: 0.8, marginTop: 2 }}>Say &quot;Toft&quot; when booking</div>
-          </div>
-        ) : (
-          <div className="discount-card" style={{ marginTop: 8 }}>
-            <div style={{ fontSize: 11, color: "#3B6D11" }}>Say &quot;Toft&quot; when booking</div>
-          </div>
-        )}
-        <div className="action-row">
-          <a className="action-btn" href={`tel:${active.phone}`}>
-            Call
-          </a>
-          <a className="action-btn" href={active.website ? (active.website.startsWith("http") ? active.website : `https://${active.website}`) : "#"} target="_blank" rel="noreferrer">
-            Website
-          </a>
-          <button type="button" className="action-btn" onClick={() => setMessageOpen(true)}>
-            Message
-          </button>
-          <button type="button" className="action-btn" onClick={() => setQuote(true)}>
-            Request Quote
-          </button>
-        </div>
-        <div className="bio-card">
-          <div className="bio-label">About</div>
-          <div className="bio-text">{active.about}</div>
-        </div>
-        {active.endorsement ? (
-          <div className="endorse-card">
-            <div className="endorse-text">&ldquo;{active.endorsement}&rdquo;</div>
-          </div>
-        ) : null}
-        {messageOpen ? (
-          <Sheet title={`Message ${active.name}`} onClose={() => setMessageOpen(false)}>
-            <textarea className="caf-textarea" value={partnerMessage} onChange={(e) => setPartnerMessage(e.target.value)} placeholder="Write a message" />
-            <button
-              type="button"
-              className="login-btn"
-              onClick={async () => {
-                if (!partnerMessage.trim()) return;
-                await requestPartnerQuote({ homeId, partnerName: active.name, message: partnerMessage });
-                setPartnerSent(true);
-              }}
-            >
-              {partnerSent ? "Sent" : "Send"}
-            </button>
-          </Sheet>
-        ) : null}
-        {quote ? (
-          <Sheet title={`Request quote · ${active.name}`} onClose={() => setQuote(false)}>
-            <QuoteForm
-              onSubmit={async (message) => {
-                await requestPartnerQuote({ homeId, partnerName: active.name, message });
-                setQuote(false);
-              }}
-            />
-          </Sheet>
-        ) : null}
-      </div>
-    );
-  }
-
-  return (
-    <div className="tab active" id="tab-partners">
-      <div className="phd">
-        <div className="phd-title">Trusted Partners</div>
-        <div className="phd-sub">Curated by {agentName}</div>
-      </div>
-      <div style={{ padding: "10px 14px" }}>
-        <input className="login-input" placeholder="Search partners" value={query} onChange={(e) => setQuery(e.target.value)} />
-      </div>
-      <div className="s-tabs">
-        {PARTNER_CATEGORIES.map((item) => (
-          <button key={item} type="button" className={`s-tab ${cat === item ? "active" : ""}`} onClick={() => setCat(item)}>
-            {item}
-          </button>
-        ))}
-      </div>
-      {mine.length ? (
-        <>
-          <div className="sl">My partners (Added by me)</div>
-          <div className="pcard">
-            {mine.map((partner) => (
-              <button key={partner.id} type="button" className="prow" onClick={() => setActive(partner)} style={{ width: "100%", background: "transparent", border: "none", textAlign: "left" }}>
-                <div className="pavatar">{partner.initials}</div>
-                <div className="pinfo">
-                  <div className="pname">{partner.name}</div>
-                  <div className="pmeta">{partner.meta}</div>
-                  {partner.rating ? <div className="pstars">{"★".repeat(Math.round(partner.rating))} {partner.rating}</div> : null}
-                </div>
-              </button>
-            ))}
-          </div>
-        </>
-      ) : null}
-      <div className="sl">Recommended pros</div>
-      <div className="pcard">
-        {recommended.map((partner) => (
-          <button key={partner.id} type="button" className="prow" onClick={() => setActive(partner)} style={{ width: "100%", background: "transparent", border: "none", textAlign: "left" }}>
-            <div className="pavatar">{partner.initials}</div>
-            <div className="pinfo">
-              <div className="pname">{partner.name}</div>
-              <div className="pmeta">{partner.meta}</div>
-              {partner.rating ? (
-                <div className="pstars">
-                  {"★".repeat(Math.round(partner.rating))} <span style={{ color: "#8C8478" }}>{partner.rating} ({partner.reviews})</span>
-                </div>
-              ) : null}
-            </div>
-            {partner.discount ? <span className="disc-badge">{partner.discount}</span> : null}
-          </button>
-        ))}
-      </div>
-      <button type="button" className="add-btn-dashed" onClick={() => setAdding(true)}>
-        + Add your own partner
-      </button>
-      {adding ? (
-        <Sheet title="Add your own partner" onClose={() => setAdding(false)}>
-          <AddPartnerForm
-            onSubmit={async (input) => {
-              await addHomePartner({ homeId, ...input });
-              setAdding(false);
-              await onReload();
-            }}
-          />
-        </Sheet>
-      ) : null}
-    </div>
-  );
-}
-
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="sheet-overlay" onClick={onClose}>
@@ -1676,54 +1515,6 @@ function AddApplianceForm({ homeId, onClose, onSaved }: { homeId: string; onClos
         Save appliance
       </button>
     </Sheet>
-  );
-}
-
-function AddPartnerForm({
-  onSubmit,
-}: {
-  onSubmit: (input: { name: string; category: string; phone: string; notes: string }) => Promise<void>;
-}) {
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState("HVAC");
-  const [phone, setPhone] = useState("");
-  const [notes, setNotes] = useState("");
-  return (
-    <form
-      onSubmit={async (event: FormEvent) => {
-        event.preventDefault();
-        await onSubmit({ name, category, phone, notes });
-      }}
-    >
-      <input className="login-input" placeholder="Business name" value={name} onChange={(e) => setName(e.target.value)} required />
-      <select className="login-input" style={{ marginTop: 8 }} value={category} onChange={(e) => setCategory(e.target.value)}>
-        {PARTNER_FORM_CATEGORIES.map((item) => (
-          <option key={item}>{item}</option>
-        ))}
-      </select>
-      <input className="login-input" style={{ marginTop: 8 }} placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
-      <textarea className="caf-textarea" style={{ marginTop: 8 }} placeholder="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-      <button type="submit" className="login-btn">
-        Save partner
-      </button>
-    </form>
-  );
-}
-
-function QuoteForm({ onSubmit }: { onSubmit: (message: string) => Promise<void> }) {
-  const [message, setMessage] = useState("Please send a quote for service at my home.");
-  return (
-    <form
-      onSubmit={async (event) => {
-        event.preventDefault();
-        await onSubmit(message);
-      }}
-    >
-      <textarea className="caf-textarea" value={message} onChange={(e) => setMessage(e.target.value)} />
-      <button type="submit" className="login-btn">
-        Send request
-      </button>
-    </form>
   );
 }
 

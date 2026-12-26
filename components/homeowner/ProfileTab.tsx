@@ -23,6 +23,7 @@ import {
 } from "@/lib/data";
 import { initials, money, monthlyPayment, pct } from "@/lib/money";
 import { HomeownerBillingActions } from "@/components/billing/HomeownerBillingActions";
+import { LegalLinks } from "@/components/LegalLinks";
 import type {
   ConnectedLender,
   DemoRole,
@@ -169,6 +170,7 @@ export function ProfileTab({
         <button type="button" className="login-btn" onClick={onSignOut}>
           Sign out
         </button>
+        <LegalLinks />
       </div>
       {pdf ? <PdfDrawer doc={pdf} home={home} onClose={() => setPdf(null)} /> : null}
     </div>

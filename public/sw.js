@@ -1,9 +1,11 @@
-const CACHE = "toft-shell-v3";
+const CACHE = "toft-shell-v4";
 const SHELL = [
   "/",
   "/login",
   "/signup",
   "/install",
+  "/terms",
+  "/privacy",
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -24,6 +26,11 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.pathname.startsWith("/api/")) {
+    event.respondWith(fetch(event.request, { cache: "no-store" }));
+    return;
+  }
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request).then((cached) => cached || caches.match("/"))),
   );

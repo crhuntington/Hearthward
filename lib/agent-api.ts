@@ -59,11 +59,24 @@ export async function fetchAgentPartners(): Promise<PartnerRecord[]> {
     endorsement: null,
     assignedCount: 0,
     status: row.status === "Draft" ? "Draft" : "Active",
+    googlePlaceId: row.google_place_id || null,
+    googlePlaceIdCheckedAt: row.google_place_id_checked_at || null,
   }));
 }
 
-export async function createAgentPartner(input: { name: string; category: string; phone?: string; website?: string; status?: string }) {
-  return agentFetch("/api/agent/partners", { method: "POST", body: JSON.stringify(input) });
+export async function createAgentPartner(input: {
+  name: string;
+  category: string;
+  phone?: string;
+  website?: string;
+  status?: string;
+  googlePlaceId?: string | null;
+  google_place_id?: string | null;
+}) {
+  return agentFetch("/api/agent/partners", {
+    method: "POST",
+    body: JSON.stringify({ ...input, google_place_id: input.google_place_id ?? input.googlePlaceId ?? null }),
+  });
 }
 
 export async function patchAgentPartner(id: string, patch: Record<string, unknown>) {

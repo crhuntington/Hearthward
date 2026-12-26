@@ -9,6 +9,7 @@ import { writePendingHousehold } from "@/lib/local-store";
 import { MIN_PASSWORD_LENGTH, passwordMeetsMinimum, passwordScore } from "@/lib/password";
 import { sanitizePublicRole } from "@/lib/roles";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { LegalLinks } from "@/components/LegalLinks";
 import type { InvitePreview, Role } from "@/lib/types";
 
 export default function SignupPage() {
@@ -142,7 +143,7 @@ function SignupForm() {
         </div>
         <label style={{ display: "flex", gap: 8, marginTop: 10, fontSize: 13 }}>
           <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-          I agree to the Terms of Service and Privacy Policy.
+          I agree to the <Link href="/terms">Terms of Use</Link> and <Link href="/privacy">Privacy Policy</Link>.
         </label>
         {error ? <p style={{ color: "#993C1D", fontSize: 13, marginTop: 8 }}>{error}</p> : null}
         {notice ? <p style={{ color: "#3B6D11", fontSize: 13, marginTop: 8 }}>{notice}</p> : null}
@@ -155,6 +156,7 @@ function SignupForm() {
             Sign in
           </Link>
         </p>
+        <LegalLinks />
       </form>
     </main>
   );

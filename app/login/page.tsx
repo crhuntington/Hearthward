@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { InstallModal } from "@/components/InstallPanel";
+import { LegalLinks } from "@/components/LegalLinks";
 import { destinationForProfile, enterDemo, signInWithPassword } from "@/lib/data";
 import { getAuthEmailSender } from "@/lib/email-config";
 import { portalPath } from "@/lib/portal-store";
@@ -138,6 +139,7 @@ export default function LoginPage() {
         </button>
       </form>
       <div className="login-footer">Toft © 2026</div>
+      <LegalLinks className="legal-links legal-links-on-dark" />
       <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />
       {helpOpen ? (
         <div className="install-modal" onClick={() => setHelpOpen(false)} role="presentation">

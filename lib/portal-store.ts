@@ -12,6 +12,7 @@ import type {
 } from "@/lib/types";
 import type { AgentTask, BulkMessage, TextConsent } from "@/lib/phase5-types";
 import { withSmsOptOut } from "@/lib/sms-compliance";
+import { hydrateDemoPartners } from "@/lib/partners";
 
 const STORE_KEY = "toft.portal.extras.v1";
 
@@ -288,10 +289,10 @@ export function seedAgentBroadcasts(): Broadcast[] {
 
 export function seedPartners(): PartnerRecord[] {
   return [
-    { id: "arctic", name: "Arctic Comfort HVAC", category: "HVAC", initials: "AC", phone: "801-555-0142", website: "arcticcomfort.com", rating: 4.9, reviews: 214, discount: "10% off", meta: "Licensed · Insured", about: "Family-owned HVAC.", endorsement: null, assignedCount: 15, status: "Active" },
-    { id: "flowpro", name: "Flow Pro Plumbing", category: "Plumber", initials: "FP", phone: "801-555-0287", website: "flowpro.com", rating: 4.9, reviews: 158, discount: "15% off", meta: "Licensed", about: "Master plumbers.", endorsement: null, assignedCount: 15, status: "Active" },
-    { id: "summit", name: "Summit Roofing Co.", category: "Roofer", initials: "SR", phone: "801-555-0394", website: "summitroofing.com", rating: 4.8, reviews: 121, discount: null, meta: "Licensed", about: "Roof inspections.", endorsement: null, assignedCount: 8, status: "Active" },
-    { id: "greenleaf", name: "Green Leaf Landscaping", category: "Landscaper", initials: "GL", phone: "801-555-0521", website: "greenleafslc.com", rating: 4.7, reviews: 88, discount: null, meta: "Insured", about: "Seasonal landscaping.", endorsement: null, assignedCount: 6, status: "Draft" },
+    { id: "arctic", name: "Arctic Comfort HVAC", category: "HVAC", initials: "AC", phone: "801-555-0142", website: "arcticcomfort.com", rating: 0, reviews: 0, discount: "10% off", meta: "Licensed · Insured", about: "Family-owned HVAC.", endorsement: null, assignedCount: 15, status: "Active", googlePlaceId: "demo-place-arctic", sampleData: true },
+    { id: "flowpro", name: "Flow Pro Plumbing", category: "Plumber", initials: "FP", phone: "801-555-0287", website: "flowpro.com", rating: 0, reviews: 0, discount: "15% off", meta: "Licensed", about: "Master plumbers.", endorsement: null, assignedCount: 15, status: "Active", googlePlaceId: "demo-place-flowpro", sampleData: true },
+    { id: "summit", name: "Summit Roofing Co.", category: "Roofer", initials: "SR", phone: "801-555-0394", website: "summitroofing.com", rating: 0, reviews: 0, discount: null, meta: "Licensed", about: "Roof inspections.", endorsement: null, assignedCount: 8, status: "Active", googlePlaceId: "demo-place-summit", sampleData: true },
+    { id: "greenleaf", name: "Green Leaf Landscaping", category: "Landscaper", initials: "GL", phone: "801-555-0521", website: "greenleafslc.com", rating: 0, reviews: 0, discount: null, meta: "Insured", about: "Seasonal landscaping.", endorsement: null, assignedCount: 6, status: "Draft", googlePlaceId: null, sampleData: true },
   ];
 }
 
@@ -465,7 +466,7 @@ export function loadAgentExtras(): AgentPortalExtras {
       tasks: store.agent.tasks?.length ? store.agent.tasks : seeded.tasks,
       bulkMessages: store.agent.bulkMessages?.length ? store.agent.bulkMessages : seeded.bulkMessages,
       textConsents: store.agent.textConsents?.length ? store.agent.textConsents : seeded.textConsents,
-      partners: (store.agent.partners?.length ? store.agent.partners : seeded.partners).map((partner) =>
+      partners: hydrateDemoPartners(store.agent.partners?.length ? store.agent.partners : seeded.partners).map((partner) =>
         partner.id === "summit" && partner.assignedCount === 11 ? { ...partner, assignedCount: 8 } : partner,
       ),
     };
