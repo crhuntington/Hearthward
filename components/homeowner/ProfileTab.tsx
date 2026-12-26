@@ -1012,7 +1012,7 @@ function PdfDrawer({ doc, home, onClose }: { doc: HomeDocument; home: Home | nul
   return (
     <div className="pdf-viewer open" id="pdf-viewer" style={{ display: "flex" }}>
       <div className="pdf-viewer-header">
-        <button type="button" onClick={onClose} style={{ width: 30, height: 30, borderRadius: "50%", background: "rgba(255,255,255,.15)", border: "none", color: "#fff" }}>
+        <button type="button" className="pdf-viewer-back" onClick={onClose} aria-label="Close">
           ←
         </button>
         <div className="pdf-viewer-title">{doc.name}</div>

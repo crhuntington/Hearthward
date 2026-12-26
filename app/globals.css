@@ -66,7 +66,38 @@ a,
   touch-action: manipulation;
 }
 
-button {
+/* Full-size controls keep comfortable tap heights without stretching icon buttons, tags, or compact pills. */
+.login-btn,
+.login-demo-btn,
+.login-role-btn,
+.login-help-btn,
+.asave,
+.save-btn-terra,
+.manage-apps-done,
+.caf-save-btn,
+.agent-topbar-btn,
+.admin-topbar-btn,
+.agent-save-btn,
+.abp-btn-primary,
+.abp-btn-secondary,
+.invite-btn,
+.connect-invite-btn,
+.add-btn-dashed,
+.cdp-action-btn,
+.ldp-action-btn,
+.agent-nav-item,
+.lender-nav-item,
+.admin-nav-item,
+.bottom-nav button {
+  min-height: 44px;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):not(.sched-task-name),
+select:not(.sched-freq-select) {
+  min-height: 40px;
+}
+
+textarea {
   min-height: 44px;
 }
 
@@ -1425,7 +1456,9 @@ button {
     height: 100dvh;
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .adp-close { width: 44px; height: 44px; }
+  .adp-close { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .cdp-close,
+  .ldp-close { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
   .invite-modal-overlay { padding: 12px; }
   .invite-modal { width: 100%; max-height: calc(100dvh - 24px); overflow-y: auto; }
   .aa-btn { min-height: 42px; }
@@ -1445,8 +1478,10 @@ button {
 
 .help-inline {
   position: relative;
+  box-sizing: border-box;
   width: 36px;
   height: 36px;
+  min-width: 36px;
   min-height: 36px;
   border-radius: 50%;
   border: 0.5px solid rgba(0, 0, 0, 0.1);
@@ -1458,8 +1493,9 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  flex: none;
   padding: 0;
+  aspect-ratio: 1;
 }
 .help-inline-badge {
   position: absolute;
@@ -1480,6 +1516,7 @@ button {
 .app-frame-header .help-inline {
   width: 32px;
   height: 32px;
+  min-width: 32px;
   min-height: 32px;
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.2);
@@ -1650,6 +1687,11 @@ button {
   flex: none;
   margin-top: 2px;
   cursor: pointer;
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
 }
 .todo-check.done { background: #3b6d11; border-color: #3b6d11; }
 .todo-overdue { color: #993c1d; font-weight: 600; }
@@ -1710,4 +1752,104 @@ button {
   .support-view-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .support-targets { grid-template-columns: 1fr; }
   .help-drawer { width: 100vw; }
+  .pill-btn,
+  .pill-btn-primary {
+    min-width: 72px;
+    padding: 0 18px;
+    white-space: nowrap;
+  }
+}
+
+/* True circles for icon buttons, check circles, close buttons, back arrows, bells, and help. */
+.back-circle-app,
+.agent-topbar-notif,
+.todo-check,
+.cdp-close,
+.ldp-close,
+.adp-close,
+.custom-app-close,
+.help-inline,
+.mort-help-btn,
+.app-photo-slot-remove,
+.pdf-viewer-back {
+  box-sizing: border-box;
+  flex: none;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.help-inline {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.app-frame-header .help-inline {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.mort-help-btn {
+  min-width: 22px;
+  min-height: 22px;
+}
+
+@media (max-width: 1000px) {
+  .adp-close { min-width: 44px; min-height: 44px; }
+  .cdp-close,
+  .ldp-close { min-width: 32px; min-height: 32px; }
+}
+
+.back-circle-app,
+.todo-check,
+.cdp-close,
+.ldp-close,
+.custom-app-close,
+.pdf-viewer-back {
+  position: relative;
+}
+
+.back-circle-app::after,
+.todo-check::after,
+.cdp-close::after,
+.ldp-close::after,
+.custom-app-close::after,
+.pdf-viewer-back::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+
+.back-bar-app,
+.todo-row,
+.cdp-header,
+.ldp-header,
+.adp-header,
+.custom-app-header,
+.pdf-viewer-header,
+.help-drawer-header {
+  overflow: visible;
+}
+
+.pdf-viewer-back {
+  width: 30px;
+  height: 30px;
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sched-task-type {
+  min-height: 0;
+}
+
+.maint-manage-btn {
+  min-height: 0;
 }
