@@ -268,7 +268,7 @@ function HomeownerOnboarding({ profile }: { profile: Profile }) {
 function AgentOnboarding({ profile }: { profile: Profile }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
-  const [tier, setTier] = useState("Growth");
+  const [tier, setTier] = useState("Pro");
   const [company, setCompany] = useState(profile.company ?? "Masco Realty");
   const [license, setLicense] = useState("");
   const [fullName, setFullName] = useState(profile.full_name ?? "");
@@ -281,10 +281,10 @@ function AgentOnboarding({ profile }: { profile: Profile }) {
   const [error, setError] = useState<string | null>(null);
   const steps = ["Plan", "Profile", "Security", "Past clients", "Partners"];
   const sizes: Record<string, string> = {
-    Starter: "Up to 100 past clients",
-    Growth: "Up to 250 past clients",
-    Pro: "Up to 500 past clients",
-    Brokerage: "Teams and offices",
+    Essentials: "$79/mo · up to 75 past clients",
+    Pro: "$149/mo · up to 250 past clients",
+    Elite: "$299/mo · up to 750 past clients, 3 seats",
+    Brokerage: "Custom · 750+ past clients",
   };
 
   async function finish() {
@@ -318,7 +318,7 @@ function AgentOnboarding({ profile }: { profile: Profile }) {
       {step === 0 ? (
         <>
           <h2>Welcome to Toft, {fullName.split(" ")[0] || "there"}</h2>
-          <p style={{ color: "#6E675D" }}>Pick a plan sized to your past clients. Billing is deferred.</p>
+          <p style={{ color: "#6E675D" }}>Pick a plan sized to your past clients. Agent plans include a 14-day free trial.</p>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
             {Object.keys(sizes).map((item) => (
               <button key={item} type="button" className={tier === item ? "login-btn" : "pill-btn"} onClick={() => setTier(item)}>
@@ -327,11 +327,7 @@ function AgentOnboarding({ profile }: { profile: Profile }) {
               </button>
             ))}
           </div>
-          <div className="card" style={{ marginTop: 12, padding: 14 }}>
-            <b>Founding agent rate · FOUNDING</b>
-            <div style={{ fontSize: 12, color: "#6E675D" }}>Code FOUNDING applied at checkout</div>
-          </div>
-          <p style={{ fontSize: 12, color: "#6E675D" }}>Checkout opens Stripe in the next step. Brokerage plans are set up with our team.</p>
+          <p style={{ fontSize: 12, color: "#6E675D" }}>Checkout uses Stripe sandbox after onboarding. Brokerage plans are set up with our team.</p>
         </>
       ) : null}
       {step === 1 ? (

@@ -242,6 +242,27 @@ button {
   grid-template-columns: repeat(3, 1fr);
 }
 
+.plan-grid-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.billing-banner {
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+.billing-banner.practice { background: #F4F2EE; color: #854F0B; }
+.billing-banner.sandbox { background: #E6F1FB; color: #185FA5; }
+.billing-stat-btn { text-align: left; cursor: pointer; width: 100%; }
+.billing-filter-row { flex-wrap: wrap; }
+.billing-link { background: none; border: none; padding: 0; color: #185FA5; font: inherit; cursor: pointer; text-align: left; }
+.dup-badge { display: inline-block; margin-left: 6px; background: #FBE8D8; color: #854F0B; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600; }
+.billing-drawer-bg { position: fixed; inset: 0; background: rgba(34,48,62,.45); z-index: 120; display: flex; justify-content: flex-end; }
+.billing-drawer { width: min(420px, 100%); background: #fff; height: 100%; overflow: auto; }
+.billing-pay-row { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: #F7F4EF; border: none; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-size: 13px; cursor: pointer; }
+
 .login-card {
   max-width: 480px;
 }
@@ -295,6 +316,7 @@ button {
   .admin-two-col,
   .profile-grid,
   .plan-grid,
+  .plan-grid-4,
   .agent-msg-grid,
   .lender-msg-grid,
   .abp-body {
@@ -1409,4 +1431,12 @@ button {
 
 @media (min-width: 601px) and (max-width: 1000px) {
   .aa-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1000px) {
+  .plan-grid-4,
+  .plan-grid { grid-template-columns: 1fr; }
+  .billing-drawer { width: 100%; }
+  .billing-filter-row { display: grid; grid-template-columns: 1fr; }
+  .billing-return-banner { font-size: 12px; }
 }

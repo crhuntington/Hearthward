@@ -26,6 +26,15 @@ export type RequireAdminOptions = {
   requireSuperAdmin?: boolean;
 };
 
+export type UserAuthSuccess = {
+  ok: true;
+  user: User;
+  profile: Profile;
+  supabase: SupabaseClient | NonNullable<Awaited<ReturnType<typeof createServerSupabase>>>;
+};
+
+export type UserAuthResult = UserAuthSuccess | AdminAuthFailure;
+
 function bearerToken(request?: Request): string | null {
   const header = request?.headers.get("authorization") ?? request?.headers.get("Authorization");
   if (!header) return null;
@@ -53,6 +62,41 @@ async function resolveAdminRole(userId: string, userClient: SupabaseClient): Pro
   const { data } = await reader.from("admin_roles").select("role").eq("user_id", userId).maybeSingle();
   if (data?.role === "cs_rep") return "cs_rep";
   return "super_admin";
+}
+
+export async function requireUser(request?: Request): Promise<UserAuthResult> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, status: 401, error: "Not signed in." };
+  }
+
+  const token = bearerToken(request);
+  let user: User | null = null;
+  let supabase: SupabaseClient | Awaited<ReturnType<typeof createServerSupabase>> = null;
+
+  if (token) {
+    const bearer = await clientFromBearer(token);
+    if (!bearer) return { ok: false, status: 401, error: "Not signed in." };
+    user = bearer.user;
+    supabase = bearer.supabase;
+  } else {
+    supabase = await createServerSupabase();
+    if (!supabase) return { ok: false, status: 401, error: "Not signed in." };
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) return { ok: false, status: 401, error: "Not signed in." };
+    user = data.user;
+  }
+
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  if (profileError || !profile) {
+    return { ok: false, status: 403, error: "Account profile required." };
+  }
+
+  const typed = profile as Profile;
+  if (typed.deleted_at) {
+    return { ok: false, status: 403, error: "Account profile required." };
+  }
+
+  return { ok: true, user, profile: typed, supabase };
 }
 
 export async function requireAdmin(request?: Request, options?: RequireAdminOptions): Promise<AdminAuthResult> {

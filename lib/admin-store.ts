@@ -2,7 +2,7 @@ import { createId } from "@/lib/ids";
 import { AA_STEPS, setupLabelsForAdminRole, toSafeCsv } from "@/lib/admin-setup";
 import type { Home, Profile } from "@/lib/types";
 
-export const ADMIN_SCHEMA_VERSION = 5;
+export const ADMIN_SCHEMA_VERSION = 6;
 const STORE_KEY = "toft.portal.extras.v1";
 
 export type AdminRole = "homeowner" | "agent" | "lender";
@@ -97,11 +97,24 @@ export type AdminInvoice = {
   id: string;
   date: string;
   customer: string;
+  email?: string;
+  customerId?: string;
   type: "Homeowner" | "Agent" | "Lender";
   plan: string;
   amount: string;
+  amountCents?: number;
+  amountRefundedCents?: number;
   status: "Paid" | "Failed" | "Refunded" | "Credited" | "Retrying";
   stripeId: string;
+  card?: string;
+  cardBrand?: string;
+  cardLast4?: string;
+  createdAt?: string;
+  failureReason?: string;
+  hostedInvoiceUrl?: string;
+  chargeId?: string;
+  paymentIntentId?: string;
+  history?: { at: string; actor: string; action: string }[];
 };
 
 export type AdminActivity = {
@@ -160,8 +173,8 @@ type StoreShape = {
 export const REFERRER_OPTIONS = ["Jake Mills", "Sarah Moore", "Chris Davis", "Unattributed"] as const;
 
 export const PLAN_OPTIONS: Record<AdminRole, string[]> = {
-  homeowner: ["Covered (agent)", "Homeowner Basic $9.99", "Trial", "Paused", "Cancelled"],
-  agent: ["Agent Starter $49", "Agent Pro $49", "Agent Professional $79", "Trial", "Paused", "Cancelled"],
+  homeowner: ["Covered (agent)", "Homeowner Basic $15.99", "Trial", "Paused", "Cancelled"],
+  agent: ["Agent Essentials $79", "Agent Pro $149", "Agent Elite $299", "Agent Brokerage Custom", "Trial", "Paused", "Cancelled"],
   lender: ["Lender T1 $30", "Lender T2 $40", "Lender T3 $50", "Trial", "Paused", "Cancelled"],
 };
 
@@ -329,7 +342,7 @@ export function seedAdmin(): AdminState {
         email: "mike.r@email.com",
         phone: "(801) 555-0172",
         role: "homeowner",
-        plan: "Homeowner Basic $9.99",
+        plan: "Homeowner Basic $15.99",
         status: "Trial",
         propertiesOrClients: 1,
         referrer: "Sarah Moore",
@@ -355,7 +368,7 @@ export function seedAdmin(): AdminState {
         email: "jliu@email.com",
         phone: "(801) 555-0211",
         role: "homeowner",
-        plan: "Homeowner Basic $9.99",
+        plan: "Homeowner Basic $15.99",
         status: "Active",
         propertiesOrClients: 1,
         referrer: "Unattributed",
@@ -379,7 +392,7 @@ export function seedAdmin(): AdminState {
         email: "dkim@email.com",
         phone: "(801) 555-0188",
         role: "homeowner",
-        plan: "Homeowner Basic $9.99",
+        plan: "Homeowner Basic $15.99",
         status: "Past Due",
         propertiesOrClients: 1,
         referrer: "Unattributed",
@@ -403,7 +416,7 @@ export function seedAdmin(): AdminState {
         email: "rylar@mascorealty.com",
         phone: "(801) 555-0199",
         role: "agent",
-        plan: "Agent Pro $49",
+        plan: "Agent Pro $149",
         status: "Active",
         propertiesOrClients: 15,
         referrer: "Jake Mills",
@@ -426,7 +439,7 @@ export function seedAdmin(): AdminState {
         email: "lisa@parkrealty.com",
         phone: "(801) 555-0401",
         role: "agent",
-        plan: "Agent Starter $49",
+        plan: "Agent Essentials $79",
         status: "Trial",
         propertiesOrClients: 8,
         referrer: "Sarah Moore",
@@ -576,11 +589,16 @@ export function seedAdmin(): AdminState {
       { id: "rep-un", name: "Unattributed", email: "—", added: "—", homeowners: 687, agents: 90, lenders: 34, total: 811, totalReferrals: 811, mrr: "$2,455/mo" },
     ],
     invoices: [
-      { id: "inv-1", date: "May 28", customer: "Rylar Masco", type: "Agent", plan: "Agent Pro", amount: "$49.00", status: "Paid", stripeId: "in_1Abc..." },
-      { id: "inv-2", date: "May 28", customer: "Rachel Barnes", type: "Lender", plan: "Lender T1", amount: "$30.00", status: "Paid", stripeId: "in_1Bcd..." },
-      { id: "inv-3", date: "May 27", customer: "David Kim", type: "Homeowner", plan: "HO Basic", amount: "$9.99", status: "Failed", stripeId: "in_1Def..." },
-      { id: "inv-4", date: "May 26", customer: "Lisa Park", type: "Agent", plan: "Agent Starter", amount: "$49.00", status: "Paid", stripeId: "in_1Efg..." },
-      { id: "inv-5", date: "May 25", customer: "Tom Wilson", type: "Lender", plan: "Lender T1", amount: "$30.00", status: "Refunded", stripeId: "in_1Ghi..." },
+      { id: "inv-1", date: "May 28", customer: "Rylar Masco", email: "rylar@mascorealty.com", customerId: "rm", type: "Agent", plan: "Agent Pro", amount: "$149.00", amountCents: 14900, amountRefundedCents: 0, status: "Paid", stripeId: "in_1AbcPro149", card: "Visa ···· 4242", cardBrand: "Visa", cardLast4: "4242", createdAt: "2026-05-28T12:00:00.000Z", history: [{ at: "May 28", actor: "Stripe", action: "Invoice paid" }] },
+      { id: "inv-2", date: "May 28", customer: "Rachel Barnes", email: "rachel@firstnational.com", customerId: "rb", type: "Lender", plan: "Lender T1", amount: "$30.00", amountCents: 3000, amountRefundedCents: 0, status: "Paid", stripeId: "in_1BcdT1", card: "Visa ···· 1881", cardBrand: "Visa", cardLast4: "1881", createdAt: "2026-05-28T11:00:00.000Z" },
+      { id: "inv-3", date: "May 27", customer: "David Kim", email: "david.kim@email.com", customerId: "dk", type: "Homeowner", plan: "HO Basic", amount: "$15.99", amountCents: 1599, amountRefundedCents: 0, status: "Failed", stripeId: "in_1DefHo1599", card: "Mastercard ···· 4444", cardBrand: "Mastercard", cardLast4: "4444", createdAt: "2026-05-27T15:00:00.000Z", failureReason: "Your card was declined." },
+      { id: "inv-4", date: "May 26", customer: "Lisa Park", email: "lisa@parkrealty.com", customerId: "lp", type: "Agent", plan: "Agent Essentials", amount: "$79.00", amountCents: 7900, amountRefundedCents: 0, status: "Paid", stripeId: "in_1EfgEss79", card: "Visa ···· 1111", cardBrand: "Visa", cardLast4: "1111", createdAt: "2026-05-26T10:00:00.000Z" },
+      { id: "inv-5", date: "May 25", customer: "Tom Wilson", email: "tom.wilson@email.com", customerId: "tw", type: "Lender", plan: "Lender T1", amount: "$30.00", amountCents: 3000, amountRefundedCents: 3000, status: "Refunded", stripeId: "in_1GhiT1", card: "Visa ···· 4242", cardBrand: "Visa", cardLast4: "4242", createdAt: "2026-05-25T09:00:00.000Z" },
+      { id: "inv-6", date: "May 24", customer: "Jennifer Liu", email: "jliu@email.com", customerId: "jl", type: "Homeowner", plan: "HO Basic", amount: "$15.99", amountCents: 1599, amountRefundedCents: 0, status: "Paid", stripeId: "in_1JliHoA", card: "Visa ···· 4242", cardBrand: "Visa", cardLast4: "4242", createdAt: "2026-05-24T12:00:00.000Z" },
+      { id: "inv-7", date: "May 25", customer: "Jennifer Liu", email: "jliu@email.com", customerId: "jl", type: "Homeowner", plan: "HO Basic", amount: "$15.99", amountCents: 1599, amountRefundedCents: 0, status: "Paid", stripeId: "in_1JliHoB", card: "Visa ···· 4242", cardBrand: "Visa", cardLast4: "4242", createdAt: "2026-05-25T12:00:00.000Z" },
+      { id: "inv-8", date: "May 23", customer: "Priya Shah", email: "priya@shahhomes.com", customerId: "ps", type: "Agent", plan: "Agent Elite", amount: "$299.00", amountCents: 29900, amountRefundedCents: 0, status: "Paid", stripeId: "in_1Elite299", card: "Amex ···· 0005", cardBrand: "Amex", cardLast4: "0005", createdAt: "2026-05-23T12:00:00.000Z" },
+      { id: "inv-9", date: "May 22", customer: "Marcus Hale", email: "marcus@halelending.com", customerId: "mh", type: "Lender", plan: "Lender T2", amount: "$40.00", amountCents: 4000, amountRefundedCents: 0, status: "Paid", stripeId: "in_1T2Forty", card: "Visa ···· 2222", cardBrand: "Visa", cardLast4: "2222", createdAt: "2026-05-22T12:00:00.000Z" },
+      { id: "inv-10", date: "May 21", customer: "Elena Ruiz", email: "elena@ruizlending.com", customerId: "er", type: "Lender", plan: "Lender T3", amount: "$50.00", amountCents: 5000, amountRefundedCents: 0, status: "Failed", stripeId: "in_1T3Fifty", card: "Visa ···· 9995", cardBrand: "Visa", cardLast4: "9995", createdAt: "2026-05-21T12:00:00.000Z", failureReason: "Insufficient funds." },
     ],
     activity: [
       { id: "act-1", at: "Today 9:41 AM", user: "Sarah Chen", action: "Login", details: "Homeowner app login", actor: "Sarah Chen", category: "Logins" },
