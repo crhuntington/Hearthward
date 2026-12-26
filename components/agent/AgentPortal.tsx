@@ -18,6 +18,9 @@ import {
   type PartnerRecord,
 } from "@/lib/portal-store";
 import type { AgentBundle, AgentInvite, Broadcast, MessageThread } from "@/lib/types";
+import { AGENT_PLAN_KEYS, BILLING_PLANS, type BillingPlanKey } from "@/lib/billing-plans";
+import { canCallBillingApi, openBillingPortal, startCheckout } from "@/lib/billing-client";
+import { isDemoSession } from "@/lib/demo-store";
 
 type Tab = "dashboard" | "clients" | "messages" | "broadcast" | "partners" | "profile" | "subscription";
 type SortKey = "name" | "health" | "active";
@@ -149,7 +152,7 @@ export function AgentPortal() {
     else if (tab === "partners") setPartnerEdit({ id: "", name: "", category: "HVAC", initials: "NP", phone: "", website: "", rating: 5, reviews: 0, discount: null, meta: "", about: "", endorsement: null, assignedCount: 0, status: "Draft" });
     else if (tab === "messages") setTab("messages");
     else if (tab === "profile") document.getElementById("agent-save-profile")?.click();
-    else if (tab === "subscription") setUpgradePlan("Team");
+    else if (tab === "subscription") setUpgradePlan("Elite");
     else setInviteOpen(true);
   }
 
@@ -512,32 +515,58 @@ export function AgentPortal() {
                 <div className="agent-card" style={{ marginBottom: 20 }}>
                   <div className="agent-card-header">
                     <span className="agent-card-title">Current plan</span>
-                    <button type="button" className="agent-card-action" onClick={() => setBillingOpen(true)}>Manage billing</button>
+                    <button type="button" className="agent-card-action" onClick={() => {
+                      if (!canCallBillingApi()) {
+                        setBillingOpen(true);
+                        return;
+                      }
+                      void openBillingPortal().then((url) => { window.location.href = url; }).catch((err) => setToast(err instanceof Error ? err.message : "Unable to open billing"));
+                    }}>Manage card / billing portal</button>
                   </div>
                   <div style={{ padding: "20px 24px" }}>
                     <div style={{ fontSize: 22, fontWeight: 700 }}>{extras.plan}</div>
-                    <div style={{ fontSize: 13, color: "#8C8478", margin: "4px 0 16px" }}>{extras.plan === "Starter" ? "$49/month" : extras.plan === "Growth" ? "$79/month" : "Custom"} · Next billing Jun 1</div>
+                    <div style={{ fontSize: 13, color: "#8C8478", margin: "4px 0 16px" }}>{extras.plan === "Essentials" ? "$79/month" : extras.plan === "Pro" ? "$149/month" : extras.plan === "Elite" ? "$299/month" : "Custom"} · Next billing Jun 1</div>
                     <div style={{ background: "#F4F2EE", borderRadius: 10, padding: 14 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                         <span>Clients used</span>
-                        <span>{clients.length} / {extras.plan === "Team" ? 250 : 100} active clients</span>
+                        <span>{clients.length} / {extras.plan === "Elite" ? 750 : extras.plan === "Pro" ? 250 : extras.plan === "Brokerage" ? "750+" : 75} past clients</span>
                       </div>
                       <div style={{ background: "#EDE9E2", borderRadius: 20, height: 8 }}>
-                        <div style={{ background: "#C4694A", height: "100%", width: `${Math.min(100, (clients.length / (extras.plan === "Team" ? 250 : 100)) * 100)}%`, borderRadius: 20 }} />
+                        <div style={{ background: "#C4694A", height: "100%", width: `${Math.min(100, (clients.length / (extras.plan === "Elite" ? 750 : extras.plan === "Pro" ? 250 : extras.plan === "Brokerage" ? 1000 : 75)) * 100)}%`, borderRadius: 20 }} />
                       </div>
                     </div>
                   </div>
                 </div>
-                <div className="plan-grid">
-                  {(["Starter", "Growth", "Team"] as const).map((plan) => (
-                    <button key={plan} type="button" onClick={() => setUpgradePlan(plan)} style={{ textAlign: "left", background: extras.plan === plan ? "#22303E" : "#fff", color: extras.plan === plan ? "#fff" : "#22303E", borderRadius: 12, border: ".5px solid rgba(0,0,0,.07)", padding: 20 }}>
-                      <div style={{ fontWeight: 700 }}>{plan}</div>
-                      <div style={{ fontSize: 22, fontWeight: 700 }}>{plan === "Starter" ? "$49" : plan === "Growth" ? "$79" : "Custom"}</div>
-                      <div style={{ fontSize: 12, opacity: 0.7 }}>{plan === "Starter" ? "Up to 100 clients" : plan === "Growth" ? "Health scores and branding" : "250+ clients"}</div>
-                    </button>
-                  ))}
+                <p style={{ fontSize: 13, color: "#8C8478", marginBottom: 12 }}>14-day free trial on agent plans. Checkout uses Stripe sandbox for real accounts.</p>
+                <div className="plan-grid plan-grid-4">
+                  {AGENT_PLAN_KEYS.map((key) => {
+                    const plan = BILLING_PLANS[key];
+                    const selected = extras.plan === plan.shortLabel;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => {
+                          if (plan.contactSales) {
+                            setSalesOpen(true);
+                            return;
+                          }
+                          if (isDemoSession() || !canCallBillingApi()) {
+                            setUpgradePlan(plan.shortLabel as AgentPortalExtras["plan"]);
+                            return;
+                          }
+                          void startCheckout(key as BillingPlanKey).then((url) => { window.location.href = url; }).catch((err) => setToast(err instanceof Error ? err.message : "Unable to start checkout"));
+                        }}
+                        style={{ textAlign: "left", background: selected ? "#22303E" : "#fff", color: selected ? "#fff" : "#22303E", borderRadius: 12, border: ".5px solid rgba(0,0,0,.07)", padding: 20 }}
+                      >
+                        <div style={{ fontWeight: 700 }}>{plan.shortLabel}</div>
+                        <div style={{ fontSize: 22, fontWeight: 700 }}>{plan.priceLabel.replace("/mo", "")}{plan.priceCents != null ? <span style={{ fontSize: 13, fontWeight: 400 }}>/mo</span> : null}</div>
+                        <div style={{ fontSize: 12, opacity: 0.7 }}>{plan.detail}</div>
+                        {plan.contactSales ? <div style={{ fontSize: 12, marginTop: 8, fontWeight: 600 }}>Contact sales</div> : <div style={{ fontSize: 12, marginTop: 8 }}>{selected ? "Current" : "Start checkout"}</div>}
+                      </button>
+                    );
+                  })}
                 </div>
-                <button type="button" className="login-demo-btn" style={{ marginTop: 16 }} onClick={() => setSalesOpen(true)}>Contact sales</button>
               </div>
             </div>
           ) : null}
@@ -602,7 +631,7 @@ export function AgentPortal() {
       {templateOpen ? <TemplateModal partners={partners} onClose={() => setTemplateOpen(false)} onSave={(tpl) => { persist((state) => ({ ...state, templates: [tpl, ...state.templates] })); setTemplateOpen(false); setToast("Template saved"); }} /> : null}
       {billingOpen ? <BillingModal invoices={extras.invoices} onClose={() => setBillingOpen(false)} /> : null}
       {salesOpen ? <SalesModal onClose={() => setSalesOpen(false)} onToast={setToast} /> : null}
-      {upgradePlan ? <ConfirmModal open title={`Switch to ${upgradePlan}?`} body={`Preview: your plan will change from ${extras.plan} to ${upgradePlan}. Billing stays in demo mode.`} confirmLabel="Confirm plan" onCancel={() => setUpgradePlan(null)} onConfirm={() => { persist((state) => ({ ...state, plan: upgradePlan })); setUpgradePlan(null); setToast(`Plan updated to ${upgradePlan}`); }} /> : null}
+      {upgradePlan ? <ConfirmModal open title={`Switch to ${upgradePlan}?`} body={`Practice checkout: your plan will change from ${extras.plan} to ${upgradePlan}. Demo Mode never calls Stripe.`} confirmLabel="Confirm plan" onCancel={() => setUpgradePlan(null)} onConfirm={() => { persist((state) => ({ ...state, plan: upgradePlan })); setUpgradePlan(null); setToast(`Practice plan updated to ${upgradePlan}`); }} /> : null}
       {bulkMsg ? <PromptModal title="Send message" placeholder="Write a message to selected clients" onClose={() => setBulkMsg(false)} onSubmit={(text) => { persist((state) => ({ ...state, messages: [{ id: `bulk-${Date.now()}`, name: `${selected.length} clients`, initials: "BC", preview: text, type: "general", unread: false, replied: true, messages: [{ from: "me", body: text, at: "Just now" }] }, ...state.messages] })); setBulkMsg(false); setToast("Message sent"); }} /> : null}
       {bulkContractor ? <PromptModal title="Assign contractor" placeholder="Contractor name" onClose={() => setBulkContractor(false)} onSubmit={(name) => { persist((state) => ({ ...state, clients: state.clients.map((client) => selected.includes(client.owner?.id ?? "") ? { ...client, assignedContractors: Array.from(new Set([...(client.assignedContractors ?? []), name])) } : client) })); setBulkContractor(false); setToast("Contractor assigned"); }} /> : null}
       <ConfirmModal open={Boolean(removeId)} title="Remove client?" body="This removes the client from your portal list." confirmLabel="Remove" onCancel={() => setRemoveId(null)} onConfirm={() => { persist((state) => ({ ...state, clients: state.clients.filter((client) => client.owner?.id !== removeId) })); setRemoveId(null); setDetailId(null); setToast("Client removed"); }} />

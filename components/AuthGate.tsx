@@ -3,7 +3,15 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { destinationForProfile, getSessionInfo } from "@/lib/data";
+import { billingQuerySuffix } from "@/lib/billing-plans";
 import type { Profile, Role } from "@/lib/types";
+
+function withBillingQuery(path: string): string {
+  if (typeof window === "undefined") return path;
+  const suffix = billingQuerySuffix(window.location.search);
+  if (!suffix || path.includes("billing=")) return path;
+  return `${path}${suffix}`;
+}
 
 export function AuthGate({
   children,
@@ -36,7 +44,7 @@ export function AuthGate({
           return;
         }
         if (!allow.includes(session.profile.role)) {
-          router.replace(destinationForProfile(session.profile));
+          router.replace(withBillingQuery(destinationForProfile(session.profile)));
           return;
         }
         setProfile(session.profile);

@@ -16,6 +16,9 @@ import {
   type LenderPortalExtras,
 } from "@/lib/portal-store";
 import type { Broadcast, LenderBundle, MessageThread } from "@/lib/types";
+import { BILLING_PLANS, LENDER_PLAN_KEYS, type BillingPlanKey } from "@/lib/billing-plans";
+import { canCallBillingApi, openBillingPortal, startCheckout } from "@/lib/billing-client";
+import { isDemoSession } from "@/lib/demo-store";
 
 type Tab = "dashboard" | "clients" | "inquiries" | "messages" | "broadcast" | "profile" | "subscription";
 type SortKey = "name" | "rate" | "equity" | "balance";
@@ -344,23 +347,42 @@ export function LenderPortal() {
           {tab === "subscription" ? (
             <div className="lender-tab-view active">
               <div className="lender-card">
-                <div className="lender-card-header"><span className="lender-card-title">Current plan</span><button type="button" className="lender-card-action" onClick={() => setBillingOpen(true)}>Manage billing</button></div>
+                <div className="lender-card-header"><span className="lender-card-title">Current plan</span><button type="button" className="lender-card-action" onClick={() => {
+                  if (!canCallBillingApi()) {
+                    setBillingOpen(true);
+                    return;
+                  }
+                  void openBillingPortal().then((url) => { window.location.href = url; }).catch((err) => setToast(err instanceof Error ? err.message : "Unable to open billing"));
+                }}>Manage card / billing portal</button></div>
                 <div style={{ padding: 20 }}>
                   <div style={{ fontSize: 22, fontWeight: 700 }}>{extras.plan}</div>
+                  <div style={{ fontSize: 13, color: "#8C8478", marginTop: 4 }}>{extras.plan === "Tier 2" ? "$40/mo" : extras.plan === "Tier 3" ? "$50/mo" : "$30/mo"}</div>
                   <div style={{ background: "#F4F2EE", borderRadius: 10, padding: 14, marginTop: 12 }}>
-                    <div>{clients.length} / {extras.plan === "Team" ? 500 : extras.plan === "Growth" ? 200 : 100} clients</div>
+                    <div>{clients.length} / {extras.plan === "Tier 3" ? "500+" : extras.plan === "Tier 2" ? 500 : 200} borrowers</div>
                     <div style={{ background: "#EDE9E2", height: 8, borderRadius: 20, marginTop: 6 }}><div style={{ background: "#185FA5", height: "100%", width: `${Math.min(100, clients.length)}%` }} /></div>
                   </div>
                 </div>
               </div>
+              <p style={{ fontSize: 13, color: "#8C8478", margin: "12px 0" }}>14-day free trial on lender plans. Checkout uses Stripe sandbox for real accounts.</p>
               <div className="plan-grid">
-                {(["Starter", "Growth", "Team"] as const).map((plan) => (
-                  <button key={plan} type="button" onClick={() => setUpgradePlan(plan)} style={{ background: extras.plan === plan ? "#22303E" : "#fff", color: extras.plan === plan ? "#fff" : "#22303E", borderRadius: 12, padding: 20, textAlign: "left" }}>
-                    <div style={{ fontWeight: 700 }}>{plan}</div>
-                    <div>{plan === "Starter" ? "$30/mo" : plan === "Growth" ? "$40/mo" : "$50/mo"}</div>
-                    <div style={{ fontSize: 12, marginTop: 8 }}>{extras.plan === plan ? "Current" : "Upgrade"}</div>
-                  </button>
-                ))}
+                {LENDER_PLAN_KEYS.map((key) => {
+                  const plan = BILLING_PLANS[key];
+                  const selected = extras.plan === plan.shortLabel;
+                  return (
+                    <button key={key} type="button" onClick={() => {
+                      if (isDemoSession() || !canCallBillingApi()) {
+                        setUpgradePlan(plan.shortLabel as LenderPortalExtras["plan"]);
+                        return;
+                      }
+                      void startCheckout(key as BillingPlanKey).then((url) => { window.location.href = url; }).catch((err) => setToast(err instanceof Error ? err.message : "Unable to start checkout"));
+                    }} style={{ background: selected ? "#22303E" : "#fff", color: selected ? "#fff" : "#22303E", borderRadius: 12, padding: 20, textAlign: "left" }}>
+                      <div style={{ fontWeight: 700 }}>{plan.shortLabel}</div>
+                      <div>{plan.priceLabel}</div>
+                      <div style={{ fontSize: 12, marginTop: 8 }}>{plan.detail}</div>
+                      <div style={{ fontSize: 12, marginTop: 8 }}>{selected ? "Current" : "Start checkout"}</div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ) : null}
@@ -429,7 +451,7 @@ export function LenderPortal() {
       {billingOpen ? <div className="install-modal" onClick={() => setBillingOpen(false)}><div className="install-card" onClick={(event) => event.stopPropagation()}><h2>Manage billing</h2><p style={{ fontSize: 13, margin: "8px 0" }}>Visa ending 4242 (placeholder)</p>{extras.invoices.map((item) => <div key={item.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><span>{item.date}</span><span>{item.amount}</span><span>{item.status}</span></div>)}<button type="button" className="login-btn" onClick={() => setBillingOpen(false)}>Close</button></div></div> : null}
       {crmOpen ? <ConfirmModal open title="Forward to CRM" body="This inquiry will be marked as forwarded to your CRM." confirmLabel="Forward" onCancel={() => setCrmOpen(false)} onConfirm={() => { setCrmOpen(false); setToast("Forwarded to CRM"); }} /> : null}
       {emailFollow ? <ConfirmModal open title="Send email follow-up" body={`Send a follow-up email to ${inquiry?.email ?? "the client"}?`} confirmLabel="Send email" onCancel={() => setEmailFollow(false)} onConfirm={() => { setEmailFollow(false); setToast("Follow-up email queued"); }} /> : null}
-      {upgradePlan ? <ConfirmModal open title={`Upgrade to ${upgradePlan}?`} body={`Preview: switch from ${extras.plan} to ${upgradePlan}.`} confirmLabel="Confirm upgrade" onCancel={() => setUpgradePlan(null)} onConfirm={() => { persist((state) => ({ ...state, plan: upgradePlan })); setUpgradePlan(null); setToast(`Plan updated to ${upgradePlan}`); }} /> : null}
+      {upgradePlan ? <ConfirmModal open title={`Upgrade to ${upgradePlan}?`} body={`Practice checkout: switch from ${extras.plan} to ${upgradePlan}. Demo Mode never calls Stripe.`} confirmLabel="Confirm upgrade" onCancel={() => setUpgradePlan(null)} onConfirm={() => { persist((state) => ({ ...state, plan: upgradePlan })); setUpgradePlan(null); setToast(`Practice plan updated to ${upgradePlan}`); }} /> : null}
       <ConfirmModal open={Boolean(removeId)} title="Remove from portfolio?" body="This client will be removed from your lender portfolio." confirmLabel="Remove" onCancel={() => setRemoveId(null)} onConfirm={() => { persist((state) => ({ ...state, clients: state.clients.filter((item) => item.owner?.id !== removeId) })); setRemoveId(null); setClientId(null); setToast("Client removed"); }} />
       {bulkMsg ? <Prompt title={bulkMsg === "email" ? "Email template" : "In-app message"} onClose={() => setBulkMsg(null)} onSubmit={(text) => { persist((state) => ({ ...state, messages: [{ id: `b-${Date.now()}`, name: `${selected.length} clients`, initials: "BC", preview: text, type: "general", unread: false, messages: [{ from: "me", body: text, at: "Just now" }] }, ...state.messages] })); setBulkMsg(null); setToast("Message sent"); }} /> : null}
       {bulkTag ? <Prompt title="Assign tag" onClose={() => setBulkTag(false)} onSubmit={(tag) => { persist((state) => ({ ...state, clients: state.clients.map((item) => selected.includes(item.owner?.id ?? "") ? { ...item, tags: Array.from(new Set([...(item.tags ?? []), tag])) } : item) })); setBulkTag(false); setToast("Tag assigned"); }} /> : null}

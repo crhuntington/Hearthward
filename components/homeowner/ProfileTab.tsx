@@ -22,6 +22,7 @@ import {
   updateMember,
 } from "@/lib/data";
 import { initials, money, monthlyPayment, pct } from "@/lib/money";
+import { HomeownerBillingActions } from "@/components/billing/HomeownerBillingActions";
 import type {
   ConnectedLender,
   DemoRole,
@@ -113,16 +114,22 @@ export function ProfileTab({
       <DocumentVault home={home} documents={bundle.documents} onReload={onReload} onOpen={setPdf} />
 
       <div className="sl">Subscription</div>
-      {bundle.agentConnected ? (
+      {bundle.agentConnected || bundle.lenderConnected ? (
         <div className="sub-free">
-          <div style={{ fontSize: 13, fontWeight: 600, color: "#3B6D11", marginBottom: 4 }}>100% covered · $0/month</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: "#3B6D11", marginBottom: 4 }}>Free / Covered · $0/month</div>
           <div style={{ fontSize: 12, color: "#3B6D11", lineHeight: 1.5 }}>
-            {bundle.agent?.full_name ?? "Your agent"} is an active Toft Pro subscriber. Your account is fully covered.
+            {bundle.agentConnected
+              ? `${bundle.agent?.full_name ?? "Your agent"} is on Toft. Your Homeowner Basic plan is covered.`
+              : `${bundle.lender?.name ?? "Your lender"} is on Toft. Your Homeowner Basic plan is covered.`}
           </div>
         </div>
       ) : (
         <div className="card card-pad">
-          <div style={{ fontSize: 13, fontWeight: 600, color: "#22303E" }}>Connect an agent for a free subscription</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: "#22303E" }}>Homeowner Basic · $15.99/mo</div>
+          <div style={{ fontSize: 12, color: "#8C8478", marginTop: 4, lineHeight: 1.5 }}>
+            Free / Covered when your agent or lender is on Toft.
+          </div>
+          <HomeownerBillingActions />
         </div>
       )}
 

@@ -11,7 +11,7 @@ Installable home app for homeowners, agents, and lenders. This repository holds 
 - Invite homeowners from the agent portal with a `/signup?invite=<token>` link and QR code
 - Scan `/install` or the desktop QR panel to open Toft on a phone
 
-Billing and Stripe are intentionally deferred.
+Phase 3 adds Stripe sandbox billing. Demo Mode keeps practice transactions and never calls Stripe.
 
 ## Install on a phone
 
@@ -31,7 +31,7 @@ Home-screen icons live in `public/icons/` (`icon-192.png`, `icon-512.png`, maska
 cp .env.example .env.local
 ```
 
-3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `002_full_app_schema.sql`, `003_properties_shared_access.sql`, `004_homeowner_parity.sql`, `005_portal_parity.sql`, `006_phase1_auth_security.sql`, and `007_phase2_admin_accounts.sql`, in the SQL editor.
+3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `002_full_app_schema.sql`, `003_properties_shared_access.sql`, `004_homeowner_parity.sql`, `005_portal_parity.sql`, `006_phase1_auth_security.sql`, `007_phase2_admin_accounts.sql`, and `008_phase3_billing.sql`, in the SQL editor.
 4. In Supabase Auth, enable Email provider. For the fastest local loop, you can disable email confirmation.
 5. Paste the project URL and anon key into `.env.local`.
 6. Install and run:
@@ -52,7 +52,7 @@ Open [http://localhost:3000](http://localhost:3000). If the keys are missing, us
 
 ## Database migration
 
-The schema lives in `supabase/migrations/001_initial_schema.sql` through `007_phase2_admin_accounts.sql`. All seven files are idempotent. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. `003` adds multi-property fields, shared access members, document vault metadata, and system service logs. `004` adds homeowner parity columns such as document file payloads, task schedule fields, history events, household memberships, and onboarding profile fields. `005` adds the admin role and portal state. `006` adds setup/password columns, blocks public admin sign-up, and prevents clients from changing `profiles.role`. `007` adds admin account fields, `admin_roles`, and an immutable `audit_log`. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
+The schema lives in `supabase/migrations/001_initial_schema.sql` through `008_phase3_billing.sql`. All eight files are idempotent. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. `003` adds multi-property fields, shared access members, document vault metadata, and system service logs. `004` adds homeowner parity columns such as document file payloads, task schedule fields, history events, household memberships, and onboarding profile fields. `005` adds the admin role and portal state. `006` adds setup/password columns, blocks public admin sign-up, and prevents clients from changing `profiles.role`. `007` adds admin account fields, `admin_roles`, and an immutable `audit_log`. `008` adds `billing_customers`, `billing_invoices`, and `stripe_events` with RLS. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
 
 - `profiles`
 - `homes`
@@ -63,6 +63,9 @@ The schema lives in `supabase/migrations/001_initial_schema.sql` through `007_ph
 - `shared_access_members`
 - `system_service_logs`
 - `home_documents`
+- `billing_customers`
+- `billing_invoices`
+- `stripe_events` (service role only)
 
 A trigger creates a `profiles` row when a user signs up. Invite preview and acceptance use the SQL functions `get_invite_by_token` and `accept_agent_invite`.
 
@@ -75,6 +78,16 @@ A trigger creates a `profiles` row when a user signs up. Invite preview and acce
 | `SUPABASE_SERVICE_ROLE_KEY` | Required for live admin actions | Server-only key for invites, bans, and account mutations |
 | `NEXT_PUBLIC_APP_URL` | Recommended | Public app URL, e.g. `https://toft.onrender.com` |
 | `AUTH_EMAIL_SENDER` | Optional | Public support address shown in login help. Defaults to `operations@hholdingsllc.com`. |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | For sandbox billing | Stripe test publishable key (`pk_test_...`) |
+| `STRIPE_SECRET_KEY` | For sandbox billing | Stripe test secret key (`sk_test_...`). Live keys are refused. |
+| `STRIPE_WEBHOOK_SECRET` | For sandbox billing | Stripe webhook signing secret (`whsec_...`) |
+| `STRIPE_PRICE_HOMEOWNER_BASIC` | For sandbox billing | Price ID for Homeowner Basic $15.99/mo |
+| `STRIPE_PRICE_AGENT_ESSENTIALS` | For sandbox billing | Price ID for Agent Essentials $79/mo |
+| `STRIPE_PRICE_AGENT_PRO` | For sandbox billing | Price ID for Agent Pro $149/mo |
+| `STRIPE_PRICE_AGENT_ELITE` | For sandbox billing | Price ID for Agent Elite $299/mo |
+| `STRIPE_PRICE_LENDER_T1` | For sandbox billing | Price ID for Lender Tier 1 $30/mo |
+| `STRIPE_PRICE_LENDER_T2` | For sandbox billing | Price ID for Lender Tier 2 $40/mo |
+| `STRIPE_PRICE_LENDER_T3` | For sandbox billing | Price ID for Lender Tier 3 $50/mo |
 
 Demo mode does not need these values.
 

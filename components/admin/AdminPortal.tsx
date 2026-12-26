@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { BillingTab } from "@/components/admin/BillingTab";
 import { CustomerDrawer } from "@/components/admin/CustomerDrawer";
 import { TicketPanel } from "@/components/admin/TicketPanel";
 import { Avatar, ModalShell, NavIcon, StatusPill, TypePill, activityTagClass, avatarColor } from "@/components/admin/admin-ui";
@@ -37,11 +38,14 @@ import {
   type AdminSalesRep,
   type AdminSettings,
   type AdminState,
+  type AdminInvoice,
   type AdminTicket,
   type AdminUser,
 } from "@/lib/admin-store";
 import { signOutEverywhere } from "@/lib/data";
 import { isDemoSession } from "@/lib/demo-store";
+import { fetchAdminBilling } from "@/lib/billing-client";
+import { PLAN_PRICING_ROWS } from "@/lib/billing-plans";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password";
 
 type Tab = "customers" | "dashboard" | "support" | "referrals" | "billing" | "activity" | "settings" | "users";
@@ -94,6 +98,8 @@ export function AdminPortal() {
   const [isSuperAdmin, setIsSuperAdmin] = useState(true);
   const [adminName, setAdminName] = useState("Alex Rivera");
   const [billingSearch, setBillingSearch] = useState("");
+  const [liveInvoices, setLiveInvoices] = useState<AdminInvoice[] | null>(null);
+  const [stripeConfigured, setStripeConfigured] = useState(false);
   const [pwCurrent, setPwCurrent] = useState("");
   const [pwNext, setPwNext] = useState("");
   const [pwConfirm, setPwConfirm] = useState("");
@@ -117,10 +123,14 @@ export function AdminPortal() {
     setState(local);
     setSettingsDraft(local.settings);
     if (!canCallAdminApi()) return;
-    void Promise.all([fetchAdminAccounts(), fetchAdminTeam(), fetchAdminAuditLog(), fetchAdminMe()])
-      .then(([accounts, team, audit, me]) => {
+    void Promise.all([fetchAdminAccounts(), fetchAdminTeam(), fetchAdminAuditLog(), fetchAdminMe(), fetchAdminBilling()])
+      .then(([accounts, team, audit, me, billing]) => {
         setIsSuperAdmin(me.isSuperAdmin);
         setAdminName(me.name);
+        if (billing) {
+          setLiveInvoices(billing.invoices);
+          setStripeConfigured(billing.stripeConfigured);
+        }
         setState((current) => {
           if (!current) return current;
           return {
@@ -128,6 +138,7 @@ export function AdminPortal() {
             customers: accounts.accounts,
             users: team.team.length ? team.team : current.users,
             activity: audit.length ? audit : current.activity,
+            invoices: billing?.invoices.length ? billing.invoices : current.invoices,
           };
         });
       })
@@ -682,44 +693,25 @@ export function AdminPortal() {
           ) : null}
 
           {tab === "billing" ? (
-            <div className="admin-tab-view active">
-              <div className="admin-stat-grid">
-                <div className="admin-stat-card"><div className="admin-stat-label">MRR</div><div className="admin-stat-val">$4,820</div><div className="admin-stat-sub up">+12% vs last month</div></div>
-                <div className="admin-stat-card"><div className="admin-stat-label">ARR</div><div className="admin-stat-val">$57,840</div><div className="admin-stat-sub">Annualized</div></div>
-                <div className="admin-stat-card"><div className="admin-stat-label">Failed payments</div><div className="admin-stat-val" style={{ color: "#993C1D" }}>6</div><div className="admin-stat-sub warn">This month — needs attention</div></div>
-                <div className="admin-stat-card"><div className="admin-stat-label">All-time revenue</div><div className="admin-stat-val">$48,320</div><div className="admin-stat-sub">Since launch</div></div>
-              </div>
-              <div className="admin-card" style={{ overflowX: "auto" }}>
-                <div className="admin-card-header"><span className="admin-card-title">Recent transactions</span><button type="button" className="admin-card-action" onClick={exportBilling}>↓ Export</button></div>
-                <table className="client-table">
-                  <thead><tr><th>Date</th><th>Customer</th><th>Type</th><th>Plan</th><th>Amount</th><th>Status</th><th>Stripe ID</th><th></th></tr></thead>
-                  <tbody>
-                    {state.invoices.filter((item) => !billingSearch || item.customer.toLowerCase().includes(billingSearch.toLowerCase())).map((item) => (
-                      <tr key={item.id}>
-                        <td style={{ fontSize: 12, color: "#8C8478" }}>{item.date}</td>
-                        <td className="client-name">{item.customer}</td>
-                        <td><span className={item.type === "Agent" ? "type-agent" : item.type === "Lender" ? "type-lender" : "type-ho"}>{item.type}</span></td>
-                        <td style={{ fontSize: 12 }}>{item.plan}</td>
-                        <td style={{ fontWeight: 600, color: item.status === "Failed" ? "#993C1D" : "#22303E" }}>{item.amount}</td>
-                        <td><StatusPill status={item.status} /></td>
-                        <td style={{ fontSize: 11, color: "#8C8478" }}>{item.stripeId}</td>
-                        <td>
-                          {item.status === "Failed" ? (
-                            <button type="button" className="admin-card-action" onClick={() => {
-                              persist((current) => ({ ...current, invoices: current.invoices.map((inv) => inv.id === item.id ? { ...inv, status: "Paid" } : inv) }));
-                              log("Payment retried", item.customer, item.amount, "Subscription Changes");
-                              setToast("Payment retry succeeded");
-                            }}>Retry</button>
-                          ) : (
-                            <button type="button" className="admin-card-action" onClick={() => setToast(`Opening Stripe ${item.stripeId}`)}>View in Stripe</button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <BillingTab
+              invoices={liveInvoices ?? state.invoices}
+              customers={state.customers}
+              tickets={state.tickets}
+              demo={!canCallAdminApi()}
+              stripeConfigured={stripeConfigured}
+              isSuperAdmin={isSuperAdmin}
+              search={billingSearch}
+              onSearch={setBillingSearch}
+              onToast={setToast}
+              onPracticeUpdate={(invoiceId, patch, action) => {
+                persist((current) => ({
+                  ...current,
+                  invoices: current.invoices.map((inv) => inv.id === invoiceId ? { ...inv, ...patch } : inv),
+                }));
+                log(action, state.invoices.find((item) => item.id === invoiceId)?.customer ?? invoiceId, action, "Subscription Changes");
+              }}
+              onViewAccount={(account) => { setCustomerId(account.id); }}
+            />
           ) : null}
 
           {tab === "activity" ? (
@@ -772,14 +764,7 @@ export function AdminPortal() {
                   <table className="client-table">
                     <thead><tr><th>Plan</th><th>Price</th><th>Billing</th></tr></thead>
                     <tbody>
-                      {[
-                        ["Homeowner Basic", "$9.99/mo"],
-                        ["Agent Starter", "$49/mo"],
-                        ["Agent Professional", "$79/mo"],
-                        ["Lender Tier 1", "$30/mo"],
-                        ["Lender Tier 2", "$40/mo"],
-                        ["Lender Tier 3", "$50/mo"],
-                      ].map(([plan, price]) => (
+                      {PLAN_PRICING_ROWS.map(([plan, price]) => (
                         <tr key={plan}><td className="client-name">{plan}</td><td style={{ fontWeight: 600 }}>{price}</td><td style={{ fontSize: 12, color: "#8C8478" }}>Monthly</td></tr>
                       ))}
                     </tbody>

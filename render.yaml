@@ -17,3 +17,23 @@ services:
         sync: false
       - key: AUTH_EMAIL_SENDER
         sync: false
+      - key: NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_HOMEOWNER_BASIC
+        sync: false
+      - key: STRIPE_PRICE_AGENT_ESSENTIALS
+        sync: false
+      - key: STRIPE_PRICE_AGENT_PRO
+        sync: false
+      - key: STRIPE_PRICE_AGENT_ELITE
+        sync: false
+      - key: STRIPE_PRICE_LENDER_T1
+        sync: false
+      - key: STRIPE_PRICE_LENDER_T2
+        sync: false
+      - key: STRIPE_PRICE_LENDER_T3
+        sync: false

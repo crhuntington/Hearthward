@@ -39,7 +39,7 @@ export type AgentPortalExtras = {
   broadcasts: Broadcast[];
   partners: PartnerRecord[];
   templates: PartnerTemplate[];
-  plan: "Starter" | "Growth" | "Team";
+  plan: "Essentials" | "Pro" | "Elite" | "Brokerage";
   invoices: { id: string; date: string; amount: string; status: string }[];
 };
 
@@ -49,7 +49,7 @@ export type LenderPortalExtras = {
   messages: MessageThread[];
   broadcasts: Broadcast[];
   pending: PendingConnection[];
-  plan: "Starter" | "Growth" | "Team";
+  plan: "Tier 1" | "Tier 2" | "Tier 3";
   invoices: { id: string; date: string; amount: string; status: string }[];
   marketRate: number;
 };
@@ -349,10 +349,10 @@ function seedAgentExtras(): AgentPortalExtras {
     broadcasts: seedAgentBroadcasts(),
     partners: seedPartners(),
     templates: [{ id: "tpl-1", name: "Move-in starter pack", category: "General", partners: ["Arctic Comfort HVAC", "Flow Pro Plumbing"], notes: "Assign on close." }],
-    plan: "Growth",
+    plan: "Pro",
     invoices: [
-      { id: "ainv-1", date: "Jun 1", amount: "$49.00", status: "Paid" },
-      { id: "ainv-2", date: "May 1", amount: "$49.00", status: "Paid" },
+      { id: "ainv-1", date: "Jun 1", amount: "$149.00", status: "Paid" },
+      { id: "ainv-2", date: "May 1", amount: "$149.00", status: "Paid" },
     ],
   };
 }
@@ -367,7 +367,7 @@ function seedLenderExtras(): LenderPortalExtras {
       { id: "pend-1", name: "Tom Wilson", address: "890 Birch St, Sandy UT", daysLeft: 5 },
       { id: "pend-2", name: "Karen Park", address: "445 Aspen Dr, Ogden UT", daysLeft: 1 },
     ],
-    plan: "Growth",
+    plan: "Tier 1",
     invoices: [
       { id: "linv-1", date: "Jun 1", amount: "$30.00", status: "Paid" },
       { id: "linv-2", date: "May 1", amount: "$30.00", status: "Paid" },
@@ -376,9 +376,26 @@ function seedLenderExtras(): LenderPortalExtras {
   };
 }
 
+function normalizeAgentPlan(plan: string | undefined): AgentPortalExtras["plan"] {
+  if (plan === "Essentials" || plan === "Starter") return "Essentials";
+  if (plan === "Elite" || plan === "Team") return "Elite";
+  if (plan === "Brokerage") return "Brokerage";
+  return "Pro";
+}
+
+function normalizeLenderPlan(plan: string | undefined): LenderPortalExtras["plan"] {
+  if (plan === "Tier 2" || plan === "Growth") return "Tier 2";
+  if (plan === "Tier 3" || plan === "Team") return "Tier 3";
+  return "Tier 1";
+}
+
 export function loadAgentExtras(): AgentPortalExtras {
   const store = readStore();
-  if (store.agent) return store.agent;
+  if (store.agent) {
+    const next = { ...store.agent, plan: normalizeAgentPlan(store.agent.plan) };
+    if (next.plan !== store.agent.plan) writeStore({ ...store, agent: next });
+    return next;
+  }
   const seeded = seedAgentExtras();
   writeStore({ ...store, agent: seeded });
   return seeded;
@@ -396,7 +413,11 @@ export function mutateAgentExtras(mutator: (state: AgentPortalExtras) => AgentPo
 
 export function loadLenderExtras(): LenderPortalExtras {
   const store = readStore();
-  if (store.lender) return store.lender;
+  if (store.lender) {
+    const next = { ...store.lender, plan: normalizeLenderPlan(store.lender.plan) };
+    if (next.plan !== store.lender.plan) writeStore({ ...store, lender: next });
+    return next;
+  }
   const seeded = seedLenderExtras();
   writeStore({ ...store, lender: seeded });
   return seeded;
