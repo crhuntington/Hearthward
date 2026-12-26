@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { MoreNavIcon, PortalNavIcon } from "@/components/portal/NavIcons";
 
 export type MobileNavItem = {
   id: string;
@@ -68,13 +69,14 @@ export function PortalMobileNav({
           if (!item) return null;
           return (
             <button key={id} type="button" className={tab === id ? "on" : ""} data-tab={id} onClick={() => { setMoreOpen(false); onTab(id); }}>
+              <PortalNavIcon id={id} />
               <span>{item.label}</span>
               {item.badge ? <span className="m-badge">{item.badge}</span> : null}
             </button>
           );
         })}
         <button type="button" className={`m-morebtn ${moreActive ? "on" : ""}`} onClick={() => setMoreOpen(true)}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          <MoreNavIcon />
           <span>More</span>
         </button>
       </nav>

@@ -9,6 +9,7 @@
   --muted: #8c8478;
   --card: #ffffff;
   --line: rgba(34, 48, 62, 0.1);
+  --demo-banner-h: 0px;
 }
 
 @theme inline {
@@ -35,9 +36,31 @@ body {
   overflow: hidden;
 }
 
-.toft-app-frame .toft-stage {
+.toft-app-frame .toft-stage,
+.toft-app-frame > .agent-portal,
+.toft-app-frame > .lender-portal,
+.toft-app-frame .admin-frame-body {
   flex: 1;
   min-height: 0;
+}
+
+.toft-app-frame > .agent-portal,
+.toft-app-frame > .lender-portal,
+.toft-app-frame .admin-portal {
+  min-height: 0;
+  height: 100%;
+}
+
+.toft-app-frame .agent-sidebar,
+.toft-app-frame .lender-sidebar,
+.toft-app-frame .admin-sidebar {
+  min-height: 0;
+  height: 100%;
+}
+
+.demo-banner,
+.billing-return-banner {
+  flex-shrink: 0;
 }
 
 body {
@@ -230,7 +253,7 @@ textarea {
   .phone-app {
     width: 390px;
     min-height: 0;
-    height: min(844px, calc(100dvh - 48px));
+    height: min(844px, calc(100dvh - 48px - var(--demo-banner-h, 0px)));
     border-radius: 32px;
     border: 2px solid #2a3547;
     box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
@@ -497,6 +520,42 @@ textarea {
   display: flex;
   align-items: flex-end;
   padding: 14px 14px 88px;
+}
+
+.phone-app:has(.tour-overlay) .help-inline,
+.phone-app:has(.tour-overlay) .hp-fab,
+body:has(.tour-overlay) .help-inline,
+body:has(.tour-overlay) .hp-fab {
+  display: none !important;
+}
+
+.getting-started-done {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 2px;
+  color: #8c8478;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pill-btn,
+.pill-btn-primary,
+a.pill-btn,
+a.pill-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.client-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .tour-card {
@@ -1256,10 +1315,10 @@ textarea {
   .login-btn,
   .login-help-btn { min-height: 44px; }
 
-  .toft-stage { background: #f7f4ef; padding: 0; min-height: 100dvh; height: 100dvh; }
+  .toft-stage { background: #f7f4ef; padding: 0; min-height: 0; height: 100%; }
   .phone-app {
-    width: 100vw;
-    height: 100dvh;
+    width: 100%;
+    height: 100%;
     max-height: none;
     border: 0;
     border-radius: 0;
@@ -1280,7 +1339,9 @@ textarea {
   .lender-portal,
   .admin-portal {
     display: block;
-    min-height: 100dvh;
+    min-height: 0;
+    height: 100%;
+    overflow-y: auto;
     padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
   .agent-main,
@@ -1329,6 +1390,11 @@ textarea {
   }
   .m-nav button svg,
   .m-more button svg { width: 22px; height: 22px; }
+  .m-nav button span {
+    display: block;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
   .m-nav button.on { color: var(--m-accent, #B4552F); font-weight: 700; }
   .m-nav .m-badge { position: absolute; top: 5px; left: calc(50% + 5px); }
   .m-badge { background: var(--m-accent, #B4552F); color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 20px; }
@@ -1742,6 +1808,43 @@ textarea {
     padding: 12px;
     border-bottom: 0.5px solid rgba(0,0,0,.06);
     background: #fff;
+  }
+  .agent-client-row .pill-btn,
+  .agent-client-row a.pill-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    text-decoration: none;
+  }
+  .client-search-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .client-search-wrap {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex: none;
+  }
+  .client-search-input {
+    width: 100%;
+  }
+  .client-filter-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    padding-bottom: 2px;
+  }
+  .client-filter-row .client-filter-btn {
+    flex: none;
+    white-space: nowrap;
   }
   .lender-filter-line { grid-template-columns: 1fr; }
   .lender-bulk-bar, .bulk-bar { flex-wrap: wrap; }

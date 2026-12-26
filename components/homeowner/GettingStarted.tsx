@@ -51,10 +51,14 @@ export function GettingStarted({
             >
               {complete ? "✓" : ""}
             </span>
-            <span style={{ flex: 1, fontSize: 13 }}>{item.label}</span>
-            <button type="button" onClick={() => { if (item.key === "message" && onMessage) onMessage(); else onGo(item.tab); }} style={{ background: "none", border: "none", color: "#C4694A", fontWeight: 600, minHeight: 32 }}>
-              {complete ? "Finish" : "Start"}
-            </button>
+            <span style={{ flex: 1, fontSize: 13, color: complete ? "#8C8478" : "#22303E" }}>{item.label}</span>
+            {complete ? (
+              <span className="getting-started-done">Done</span>
+            ) : (
+              <button type="button" onClick={() => { if (item.key === "message" && onMessage) onMessage(); else onGo(item.tab); }} style={{ background: "none", border: "none", color: "#C4694A", fontWeight: 600, minHeight: 32 }}>
+                Start
+              </button>
+            )}
           </div>
         );
       })}
