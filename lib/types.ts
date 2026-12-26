@@ -62,6 +62,7 @@ export type Profile = {
   deleted_at?: string | null;
   referrer?: string | null;
   account_code?: string | null;
+  coverage_grace_ends_at?: string | null;
 };
 
 export type Home = {
@@ -100,6 +101,7 @@ export type Home = {
   lender_toft_id?: string | null;
   lender_connected?: boolean | null;
   agent_connected?: boolean | null;
+  coverage_grace_ends_at?: string | null;
   share_equity_with_lender?: boolean | null;
   notify_maint?: boolean | null;
   notify_agent?: boolean | null;

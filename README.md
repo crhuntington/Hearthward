@@ -17,6 +17,8 @@ Phase 4 adds support tickets, the floating **?** help button, Needs human tags, 
 
 Phase 5 adds the phone-first Agent app (Today, clients, tasks, bulk messages with SMS consent and quiet hours), lender inquiry/client panels keyed by record ID, notification bells, and button fixes across the homeowner and admin portals. Demo Mode keeps the 15 sample agent clients and Rylar Masco / Masco Realty | Utah Key Real Estate, and never calls real mutation APIs or sends real emails or texts.
 
+Change 5 adds homeowner coverage rules, the All plans list, and Request an agent. Coverage is calculated on the server: a paid connected agent, then a paid connected lender, then the homeowner's own sandbox plan, then a configurable grace period. Ending coverage never auto-charges or deletes data. Demo Mode keeps sample requests for Owen Blake and Paula Reyes and never emails real homeowners.
+
 ## Install on a phone
 
 Toft is a Progressive Web App. After deploying over HTTPS:
@@ -35,7 +37,7 @@ Home-screen icons live in `public/icons/` (`icon-192.png`, `icon-512.png`, maska
 cp .env.example .env.local
 ```
 
-3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, then `002_full_app_schema.sql`, `003_properties_shared_access.sql`, `004_homeowner_parity.sql`, `005_portal_parity.sql`, `006_phase1_auth_security.sql`, `007_phase2_admin_accounts.sql`, `008_phase3_billing.sql`, `009_phase4_support.sql`, `010_phase5_agent_lender_fixes.sql`, `011_change2_service_log.sql`, and `012_change4_partners_google.sql`, in the SQL editor.
+3. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql` through `013_change5_plans_agent_requests.sql` in order in the SQL editor.
 4. In Supabase Auth, enable Email provider. For the fastest local loop, you can disable email confirmation.
 5. Paste the project URL and anon key into `.env.local`.
 6. Install and run:
@@ -56,7 +58,7 @@ Open [http://localhost:3000](http://localhost:3000). If the keys are missing, us
 
 ## Database migration
 
-The schema lives in `supabase/migrations/001_initial_schema.sql` through `012_change4_partners_google.sql`. All files are idempotent. `010` adds agent tasks, bulk messages, text consent, agent partners, home members, and sales reps with RLS. `011` adds household-only `service_entries` and `service_files`, copies existing `system_service_logs` rows without deleting them, and creates the private `service-files` storage bucket. Agents and lenders cannot read service costs or files. `012` adds nullable `google_place_id` and `google_place_id_checked_at` on `home_partners` and `agent_partners` without storing Google ratings, reviews, phones, websites, or addresses. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. `003` adds multi-property fields, shared access members, document vault metadata, and system service logs. `004` adds homeowner parity columns such as document file payloads, task schedule fields, history events, household memberships, and onboarding profile fields. `005` adds the admin role and portal state. `006` adds setup/password columns, blocks public admin sign-up, and prevents clients from changing `profiles.role`. `007` adds admin account fields, `admin_roles`, and an immutable `audit_log`. `008` adds `billing_customers`, `billing_invoices`, and `stripe_events` with RLS. `009` adds support tickets, messages, tags, and settings with RLS. Customers can read only their own tickets and only customer/admin/bot messages. Internal notes and events never leave the server. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
+The schema lives in `supabase/migrations/001_initial_schema.sql` through `013_change5_plans_agent_requests.sql`. All files are idempotent. `010` adds agent tasks, bulk messages, text consent, agent partners, home members, and sales reps with RLS. `011` adds household-only `service_entries` and `service_files`, copies existing `system_service_logs` rows without deleting them, and creates the private `service-files` storage bucket. Agents and lenders cannot read service costs or files. `012` adds nullable `google_place_id` and `google_place_id_checked_at` on `home_partners` and `agent_partners` without storing Google ratings, reviews, phones, websites, or addresses. `013` adds `agent_requests`, `app_settings.coverage_grace_days` (default 7), and `coverage_grace_ends_at` without deleting customer data. `002` adds valuation columns plus `messages`, `broadcasts`, `partner_inquiries`, and `home_partners`. `003` adds multi-property fields, shared access members, document vault metadata, and system service logs. `004` adds homeowner parity columns such as document file payloads, task schedule fields, history events, household memberships, and onboarding profile fields. `005` adds the admin role and portal state. `006` adds setup/password columns, blocks public admin sign-up, and prevents clients from changing `profiles.role`. `007` adds admin account fields, `admin_roles`, and an immutable `audit_log`. `008` adds `billing_customers`, `billing_invoices`, and `stripe_events` with RLS. `009` adds support tickets, messages, tags, and settings with RLS. Customers can read only their own tickets and only customer/admin/bot messages. Internal notes and events never leave the server. The app falls back locally if those optional columns/tables are not migrated yet. RLS covers:
 
 - `profiles`
 - `homes`
@@ -84,6 +86,9 @@ The schema lives in `supabase/migrations/001_initial_schema.sql` through `012_ch
 - `agent_partners`
 - `home_members`
 - `sales_reps` (service role only)
+- `agent_requests`
+- `app_settings`
+- `coverage_notifications` (service role only)
 
 A trigger creates a `profiles` row when a user signs up. Invite preview and acceptance use the SQL functions `get_invite_by_token` and `accept_agent_invite`.
 
@@ -108,6 +113,7 @@ A trigger creates a `profiles` row when a user signs up. Invite preview and acce
 | `STRIPE_PRICE_LENDER_T2` | For sandbox billing | Price ID for Lender Tier 2 $40/mo |
 | `STRIPE_PRICE_LENDER_T3` | For sandbox billing | Price ID for Lender Tier 3 $50/mo |
 | `GOOGLE_PLACES_API_KEY` | For live Google partner search and reviews | Server-only Places API (New) key. Never expose it in the browser. |
+| `TOFT_TEST_MODE` | Recommended | Defaults to on. While on, coverage notices are queued and never emailed to real homeowners. |
 
 Demo mode does not need these values.
 
