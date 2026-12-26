@@ -1053,6 +1053,89 @@ button {
   max-width: 420px;
 }
 
+.login-field-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.login-field-row .login-field-label {
+  margin-bottom: 0;
+}
+
+.login-inline-link {
+  color: #c4694a;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.login-help-btn {
+  width: 100%;
+  margin-top: 10px;
+  background: transparent;
+  border: none;
+  color: #c4694a;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  min-height: 44px;
+}
+
+.login-help-card {
+  max-width: 400px;
+}
+
+.login-help-email {
+  background: #f7f4ef;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #22303e;
+  word-break: break-all;
+}
+
+.login-help-reset {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  margin-top: 8px;
+}
+
+.password-meter {
+  height: 4px;
+  border-radius: 2px;
+  background: #e4ded4;
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+.password-meter i {
+  display: block;
+  height: 100%;
+}
+
+.password-checklist {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 8px;
+  font-size: 12px;
+  color: #8c8478;
+}
+
+.password-checklist li {
+  margin-top: 4px;
+}
+
+.password-checklist li.ok {
+  color: #3f7a3a;
+}
+
 @media (max-width: 899px) {
   .admin-perms,
   .admin-three-col {

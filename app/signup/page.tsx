@@ -6,6 +6,8 @@ import { FormEvent, Suspense, useEffect, useState } from "react";
 import { enterDemo, joinHousehold, previewHousehold, previewInvite, signUpWithPassword } from "@/lib/data";
 import { setPendingInviteToken } from "@/lib/demo-store";
 import { writePendingHousehold } from "@/lib/local-store";
+import { MIN_PASSWORD_LENGTH, passwordMeetsMinimum, passwordScore } from "@/lib/password";
+import { sanitizePublicRole } from "@/lib/roles";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { InvitePreview, Role } from "@/lib/types";
 
@@ -15,15 +17,6 @@ export default function SignupPage() {
       <SignupForm />
     </Suspense>
   );
-}
-
-function passwordScore(value: string) {
-  let score = 0;
-  if (value.length >= 8) score += 1;
-  if (/\d/.test(value)) score += 1;
-  if (/[^A-Za-z0-9]/.test(value)) score += 1;
-  if (value.length >= 12) score += 1;
-  return score;
 }
 
 function SignupForm() {
@@ -81,6 +74,10 @@ function SignupForm() {
       setError("Please agree to the Terms of Service and Privacy Policy.");
       return;
     }
+    if (!passwordMeetsMinimum(password)) {
+      setError(`Use at least ${MIN_PASSWORD_LENGTH} characters.`);
+      return;
+    }
     if (!configured) {
       await finishDemo();
       return;
@@ -88,7 +85,7 @@ function SignupForm() {
     setBusy(true);
     try {
       if (householdCode) writePendingHousehold(householdCode);
-      const result = await signUpWithPassword({ email, password, fullName, role, inviteToken });
+      const result = await signUpWithPassword({ email, password, fullName, role: sanitizePublicRole(role), inviteToken });
       if (householdCode) await joinHousehold(householdCode);
       if (result.session) router.push("/onboarding");
       else setNotice("Check your email to confirm the account, then sign in.");
@@ -136,12 +133,12 @@ function SignupForm() {
         </div>
         <input className="login-input" placeholder="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
         <input className="login-input" style={{ marginTop: 8 }} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <input className="login-input" style={{ marginTop: 8 }} type="password" minLength={8} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <input className="login-input" style={{ marginTop: 8 }} type="password" minLength={MIN_PASSWORD_LENGTH} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         <div style={{ height: 4, borderRadius: 2, background: "#E4DED4", marginTop: 8, overflow: "hidden" }}>
           <i style={{ display: "block", height: "100%", width: `${(score / 4) * 100}%`, background: score < 2 ? "#A33A2A" : score < 3 ? "#B07A12" : "#3F7A3A" }} />
         </div>
         <div style={{ fontSize: 12, color: "#8C8478", marginTop: 4 }}>
-          {password.length < 8 ? "Use 8+ characters with a number or symbol." : ["", "Weak", "Okay", "Strong", "Very strong"][score]}
+          {password.length < MIN_PASSWORD_LENGTH ? "Use 12+ characters with a letter and a number or symbol." : ["", "Weak", "Okay", "Strong", "Very strong"][score]}
         </div>
         <label style={{ display: "flex", gap: 8, marginTop: 10, fontSize: 13 }}>
           <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />

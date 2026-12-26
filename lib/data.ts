@@ -27,6 +27,8 @@ import {
 } from "@/lib/demo-store";
 import { createInviteToken } from "@/lib/ids";
 import { TRUSTED_PARTNERS } from "@/lib/partners";
+import { MIN_PASSWORD_LENGTH, passwordMeetsMinimum } from "@/lib/password";
+import { sanitizePublicRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type {
@@ -171,7 +173,7 @@ export async function getSessionInfo(): Promise<SessionInfo> {
     id: data.user.id,
     email: data.user.email ?? null,
     full_name: (data.user.user_metadata?.full_name as string) ?? "",
-    role: ((data.user.user_metadata?.role as Role) ?? "homeowner") as Role,
+    role: sanitizePublicRole(data.user.user_metadata?.role),
     company: (data.user.user_metadata?.company as string) ?? null,
     phone: (data.user.user_metadata?.phone as string) ?? null,
     onboarding_completed: false,
@@ -205,16 +207,11 @@ export async function signOutEverywhere() {
   }
 }
 
-export async function signInWithPassword(email: string, password: string, role?: Role) {
+export async function signInWithPassword(email: string, password: string) {
   const supabase = requireSupabase();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
-  const session = await getSessionInfo();
-  if (role && session.profile && session.profile.role !== role) {
-    await updateProfile({ role });
-    return getSessionInfo();
-  }
-  return session;
+  return getSessionInfo();
 }
 
 export async function signUpWithPassword(input: {
@@ -224,6 +221,9 @@ export async function signUpWithPassword(input: {
   role: Role;
   inviteToken?: string | null;
 }) {
+  if (!passwordMeetsMinimum(input.password)) {
+    throw new Error(`Use at least ${MIN_PASSWORD_LENGTH} characters.`);
+  }
   const supabase = requireSupabase();
   const { data, error } = await supabase.auth.signUp({
     email: input.email,
@@ -231,7 +231,7 @@ export async function signUpWithPassword(input: {
     options: {
       data: {
         full_name: input.fullName,
-        role: input.role,
+        role: sanitizePublicRole(input.role),
       },
     },
   });
@@ -1297,7 +1297,9 @@ export async function updateProfile(patch: Partial<Profile>) {
   const supabase = requireSupabase();
   const session = await getSessionInfo();
   if (!session.profile) throw new Error("Not signed in.");
-  const { error } = await supabase.from("profiles").update(patch).eq("id", session.profile.id);
+  const safePatch = { ...patch };
+  delete safePatch.role;
+  const { error } = await supabase.from("profiles").update(safePatch).eq("id", session.profile.id);
   if (error) throw error;
 }
 
@@ -1508,6 +1510,7 @@ export async function updateInquiryStatus(id: string, status: Inquiry["status"])
 
 export function destinationForProfile(profile: Profile | null): string {
   if (!profile) return "/login";
+  if (profile.must_change_password) return "/create-password";
   if (!profile.onboarding_completed) return "/onboarding";
   if (profile.role === "agent") return "/agent";
   if (profile.role === "lender") return "/lender";
