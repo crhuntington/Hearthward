@@ -5,8 +5,8 @@ import type { AdminCustomerStatus, AdminRole } from "@/lib/admin-store";
 import { roleLabel } from "@/lib/admin-store";
 
 export function statusClass(status: AdminCustomerStatus | string): string {
-  if (status === "Active" || status === "Covered" || status === "Paid" || status === "Resolved") return "status-active";
-  if (status === "Setting Up" || status === "In Progress") return "status-setup";
+  if (status === "Active" || status === "Covered" || status === "Paid" || status === "Resolved" || status === "Closed") return "status-active";
+  if (status === "Setting Up" || status === "In Progress" || status === "Waiting on customer") return "status-setup";
   if (status === "Trial") return "status-admin-trial";
   if (status === "Past Due" || status === "Failed" || status === "Open") return "status-admin-pastdue";
   if (status === "Suspended") return "status-suspended";

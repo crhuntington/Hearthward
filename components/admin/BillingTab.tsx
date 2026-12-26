@@ -4,14 +4,15 @@ import { useMemo, useState } from "react";
 import { ModalShell, StatusPill } from "@/components/admin/admin-ui";
 import { possibleDuplicateIds } from "@/lib/billing-dup";
 import { adminBillingAction, canCallBillingApi } from "@/lib/billing-client";
-import { downloadFile, toCsv, type AdminCustomer, type AdminInvoice, type AdminTicket } from "@/lib/admin-store";
+import { downloadFile, toCsv, type AdminCustomer, type AdminInvoice } from "@/lib/admin-store";
+import { ticketLabel, type SupportTicket } from "@/lib/support-types";
 
 type DateRange = "Any date" | "Last 7 days" | "Last 30 days" | "Last 90 days";
 
 type Props = {
   invoices: AdminInvoice[];
   customers: AdminCustomer[];
-  tickets: AdminTicket[];
+  tickets: SupportTicket[];
   demo: boolean;
   stripeConfigured: boolean;
   isSuperAdmin: boolean;
@@ -222,8 +223,8 @@ export function BillingTab({
             </div>
             <div className="adp-section">
               <div className="adp-section-title">Billing tickets</div>
-              {tickets.filter((ticket) => ticket.customerId === billingCustomer.id).length
-                ? tickets.filter((ticket) => ticket.customerId === billingCustomer.id).map((ticket) => <div key={ticket.id} style={{ fontSize: 13, marginBottom: 6 }}>{ticket.ticketId} · {ticket.subject}</div>)
+              {tickets.filter((ticket) => ticket.user_id === billingCustomer.id || ticket.customer_name === billingCustomer.name).length
+                ? tickets.filter((ticket) => ticket.user_id === billingCustomer.id || ticket.customer_name === billingCustomer.name).map((ticket) => <div key={ticket.id} style={{ fontSize: 13, marginBottom: 6 }}>{ticketLabel(ticket.number)} · {ticket.subject}</div>)
                 : <div style={{ fontSize: 13, color: "#8C8478" }}>No billing tickets</div>}
             </div>
             <div className="adp-section" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -319,8 +320,8 @@ export function BillingTab({
             </div>
             <div className="adp-section">
               <div className="adp-section-title">Billing tickets</div>
-              {tickets.filter((ticket) => ticket.customerName === payment.customer).length
-                ? tickets.filter((ticket) => ticket.customerName === payment.customer).map((ticket) => <div key={ticket.id} style={{ fontSize: 13 }}>{ticket.ticketId} · {ticket.subject}</div>)
+              {tickets.filter((ticket) => ticket.customer_name === payment.customer).length
+                ? tickets.filter((ticket) => ticket.customer_name === payment.customer).map((ticket) => <div key={ticket.id} style={{ fontSize: 13 }}>{ticketLabel(ticket.number)} · {ticket.subject}</div>)
                 : <div style={{ fontSize: 13, color: "#8C8478" }}>No billing tickets</div>}
             </div>
           </aside>

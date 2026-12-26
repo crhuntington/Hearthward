@@ -4,7 +4,8 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BillingTab } from "@/components/admin/BillingTab";
 import { CustomerDrawer } from "@/components/admin/CustomerDrawer";
-import { TicketPanel } from "@/components/admin/TicketPanel";
+import { SupportSettingsCard } from "@/components/admin/SupportSettingsCard";
+import { SupportTab, supportCounts } from "@/components/admin/SupportTab";
 import { Avatar, ModalShell, NavIcon, StatusPill, TypePill, activityTagClass, avatarColor } from "@/components/admin/admin-ui";
 import { PortalMobileNav } from "@/components/portal/MobileNav";
 import { PortalSwitch, Toast } from "@/components/portal/shared";
@@ -29,7 +30,6 @@ import {
   loadAdminState,
   mutateAdminState,
   nextAccountId,
-  nextTicketId,
   toCsv,
   defaultSetupSteps,
   completedSetupCount,
@@ -39,9 +39,10 @@ import {
   type AdminSettings,
   type AdminState,
   type AdminInvoice,
-  type AdminTicket,
   type AdminUser,
 } from "@/lib/admin-store";
+import { fetchAdminSupport } from "@/lib/support-client";
+import { DEFAULT_HANDOFF_RULES, DEFAULT_REPLY_TARGETS, DEFAULT_SAVED_REPLIES, DEFAULT_SUPPORT_EMAIL, type SupportSettings, type SupportTicket } from "@/lib/support-types";
 import { signOutEverywhere } from "@/lib/data";
 import { isDemoSession } from "@/lib/demo-store";
 import { fetchAdminBilling } from "@/lib/billing-client";
@@ -106,9 +107,17 @@ export function AdminPortal() {
   const [pwError, setPwError] = useState("");
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [ticketId, setTicketId] = useState<string | null>(null);
-  const [ticketSearch, setTicketSearch] = useState("");
-  const [ticketStatus, setTicketStatus] = useState("All Status");
-  const [ticketType, setTicketType] = useState("All Types");
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  const [supportSettings, setSupportSettings] = useState<SupportSettings>({
+    id: "default",
+    bot_on: false,
+    handoff_rules: { ...DEFAULT_HANDOFF_RULES },
+    support_email: DEFAULT_SUPPORT_EMAIL,
+    reply_targets: { ...DEFAULT_REPLY_TARGETS },
+    saved_replies: [...DEFAULT_SAVED_REPLIES],
+    updated_at: new Date().toISOString(),
+  });
+  const [supportTags, setSupportTags] = useState<string[]>(["Needs human"]);
   const [activitySearch, setActivitySearch] = useState("");
   const [activityType, setActivityType] = useState("All Categories");
   const [addCustomerOpen, setAddCustomerOpen] = useState(false);
@@ -122,15 +131,25 @@ export function AdminPortal() {
     const local = loadAdminState();
     setState(local);
     setSettingsDraft(local.settings);
+    void fetchAdminSupport()
+      .then((support) => {
+        setSupportTickets(support.tickets);
+        setSupportSettings(support.settings);
+        setSupportTags(support.tags.map((item) => item.name));
+      })
+      .catch(() => undefined);
     if (!canCallAdminApi()) return;
-    void Promise.all([fetchAdminAccounts(), fetchAdminTeam(), fetchAdminAuditLog(), fetchAdminMe(), fetchAdminBilling()])
-      .then(([accounts, team, audit, me, billing]) => {
+    void Promise.all([fetchAdminAccounts(), fetchAdminTeam(), fetchAdminAuditLog(), fetchAdminMe(), fetchAdminBilling(), fetchAdminSupport()])
+      .then(([accounts, team, audit, me, billing, support]) => {
         setIsSuperAdmin(me.isSuperAdmin);
         setAdminName(me.name);
         if (billing) {
           setLiveInvoices(billing.invoices);
           setStripeConfigured(billing.stripeConfigured);
         }
+        setSupportTickets(support.tickets);
+        setSupportSettings(support.settings);
+        setSupportTags(support.tags.map((item) => item.name));
         setState((current) => {
           if (!current) return current;
           return {
@@ -173,8 +192,15 @@ export function AdminPortal() {
   if (!state || !settingsDraft) return <p style={{ padding: 20, color: "#8C8478" }}>Loading admin portal…</p>;
 
   const customer = [...state.customers, ...deletedAccounts].find((item) => item.id === customerId) ?? null;
-  const ticket = state.tickets.find((item) => item.id === ticketId) ?? null;
-  const openTickets = state.tickets.filter((item) => item.status !== "Resolved").length;
+  const counts = supportCounts(supportTickets);
+  const needsHumanCount = counts.needsHuman;
+
+  async function reloadSupport() {
+    const support = await fetchAdminSupport();
+    setSupportTickets(support.tickets);
+    setSupportSettings(support.settings);
+    setSupportTags(support.tags.map((item) => item.name));
+  }
 
   function persist(mutator: (current: AdminState) => AdminState) {
     setState(mutateAdminState(mutator));
@@ -359,15 +385,6 @@ export function AdminPortal() {
     if (tab === "users") setAddUserOpen(true);
   }
 
-  const tickets = state.tickets.filter((item) => {
-    if (ticketSearch && !`${item.subject} ${item.customerName} ${item.ticketId}`.toLowerCase().includes(ticketSearch.toLowerCase())) return false;
-    if (ticketStatus !== "All Status" && item.status !== ticketStatus) return false;
-    if (ticketType === "Homeowner" && item.customerRole !== "homeowner") return false;
-    if (ticketType === "Agent" && item.customerRole !== "agent") return false;
-    if (ticketType === "Lender" && item.customerRole !== "lender") return false;
-    return true;
-  });
-
   const activity = state.activity.filter((item) => {
     if (activityType !== "All Categories" && item.category !== activityType) return false;
     if (activitySearch && !`${item.user} ${item.action} ${item.details} ${item.actor}`.toLowerCase().includes(activitySearch.toLowerCase())) return false;
@@ -393,7 +410,7 @@ export function AdminPortal() {
             <button key={id} type="button" className={`admin-nav-item ${tab === id ? "active" : ""}`} onClick={() => { setTab(id); if (id === "customers") { setInactiveOnly(false); setTrialEndingOnly(false); } }}>
               <NavIcon tab={id} />
               {TAB_TITLES[id]}
-              {id === "support" ? <span className="admin-nav-badge">{openTickets}</span> : null}
+              {id === "support" ? <span className="admin-nav-badge">{needsHumanCount}</span> : null}
             </button>
           ))}
         </nav>
@@ -551,7 +568,11 @@ export function AdminPortal() {
               <div className="admin-three-col">
                 <div className="admin-stat-card"><div className="admin-stat-label">Trial conversion</div><div className="admin-stat-val">68%</div><div className="admin-stat-sub up">Industry avg: 60%</div></div>
                 <div className="admin-stat-card"><div className="admin-stat-label">New signups (month)</div><div className="admin-stat-val">34</div><div className="admin-stat-sub">HO: 22 • AGT: 9 • LND: 3</div></div>
-                <div className="admin-stat-card"><div className="admin-stat-label">Support tickets open</div><div className="admin-stat-val">12</div><div className="admin-stat-sub warn">Avg response: 4.2hrs</div></div>
+                <button type="button" className="admin-stat-card" style={{ textAlign: "left", cursor: "pointer" }} onClick={() => setTab("support")}>
+                  <div className="admin-stat-label">Support tickets</div>
+                  <div className="admin-stat-val">{counts.needsHuman}</div>
+                  <div className="admin-stat-sub warn">Needs human · {counts.overdue} overdue</div>
+                </button>
               </div>
               <div className="admin-two-col">
                 <div className="admin-card">
@@ -599,51 +620,25 @@ export function AdminPortal() {
           ) : null}
 
           {tab === "support" ? (
-            <div className="admin-tab-view active">
-              <div className="admin-filter-row">
-                <input className="admin-search" placeholder="Search tickets..." value={ticketSearch} onChange={(event) => setTicketSearch(event.target.value)} />
-                <select className="admin-select" value={ticketStatus} onChange={(event) => setTicketStatus(event.target.value)}>
-                  <option>All Status</option>
-                  <option>Open</option>
-                  <option>In Progress</option>
-                  <option>Resolved</option>
-                </select>
-                <select className="admin-select" value={ticketType} onChange={(event) => setTicketType(event.target.value)}>
-                  <option>All Types</option>
-                  <option>Homeowner</option>
-                  <option>Agent</option>
-                  <option>Lender</option>
-                </select>
-              </div>
-              <div className="admin-card" style={{ overflowX: "auto" }}>
-                <table className="client-table">
-                  <thead><tr><th>Ticket ID</th><th>Customer</th><th>Subject</th><th>Status</th><th>Priority</th><th>Assigned To</th><th>Created</th><th>Last Reply</th><th></th></tr></thead>
-                  <tbody>
-                    {tickets.map((item) => (
-                      <tr key={item.id} onClick={() => setTicketId(item.id)}>
-                        <td style={{ fontSize: 12, fontWeight: 600, color: "#8C8478" }}>{item.ticketId}</td>
-                        <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <Avatar name={item.customerName} size={28} color={avatarColor(item.customerName)} />
-                            <div>
-                              <div className="client-name">{item.customerName}</div>
-                              <TypePill role={item.customerRole} />
-                            </div>
-                          </div>
-                        </td>
-                        <td style={{ fontSize: 13, color: "#22303E", maxWidth: 200 }}>{item.subject}</td>
-                        <td><StatusPill status={item.status} /></td>
-                        <td><span className={item.priority === "High" ? "priority-high" : item.priority === "Low" ? "priority-low" : "priority-normal"}>{item.priority}</span></td>
-                        <td style={{ fontSize: 12, color: item.assignedTo === "Unassigned" ? "#8C8478" : "#22303E" }}>{item.assignedTo}</td>
-                        <td style={{ fontSize: 12, color: "#8C8478" }}>{item.created}</td>
-                        <td style={{ fontSize: 12, color: "#8C8478" }}>{item.lastReply}</td>
-                        <td><button type="button" className="admin-card-action" onClick={(event) => { event.stopPropagation(); setTicketId(item.id); }}>View</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <SupportTab
+              tickets={supportTickets}
+              settings={supportSettings}
+              tags={supportTags}
+              users={state.users}
+              customers={state.customers}
+              adminName={adminName}
+              ticketId={ticketId}
+              onTicketId={setTicketId}
+              onReload={reloadSupport}
+              onToast={setToast}
+              onViewAccount={(id) => {
+                const match = state.customers.find((item) => item.id === id || item.name === supportTickets.find((ticket) => ticket.user_id === id)?.customer_name);
+                if (match) setCustomerId(match.id);
+              }}
+              onViewBilling={(name) => { setTab("billing"); setBillingSearch(name); setTicketId(null); }}
+              addOpen={addTicketOpen}
+              onAddOpen={setAddTicketOpen}
+            />
           ) : null}
 
           {tab === "referrals" ? (
@@ -696,7 +691,7 @@ export function AdminPortal() {
             <BillingTab
               invoices={liveInvoices ?? state.invoices}
               customers={state.customers}
-              tickets={state.tickets}
+              tickets={supportTickets}
               demo={!canCallAdminApi()}
               stripeConfigured={stripeConfigured}
               isSuperAdmin={isSuperAdmin}
@@ -758,6 +753,7 @@ export function AdminPortal() {
                   <button type="button" className="admin-topbar-btn" onClick={saveSettings}>Save settings</button>
                 </div>
               </div>
+              <SupportSettingsCard onToast={setToast} />
               <div className="admin-card">
                 <div className="admin-card-header"><span className="admin-card-title">Plan pricing</span><a href="https://dashboard.stripe.com" target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#185FA5", fontWeight: 500, textDecoration: "none" }}>Manage in Stripe →</a></div>
                 <div style={{ padding: 20 }}>
@@ -871,7 +867,7 @@ export function AdminPortal() {
       {customer ? (
         <CustomerDrawer
           customer={customer}
-          tickets={state.tickets}
+          tickets={supportTickets}
           history={state.activity.filter((item) => item.user === customer.name || item.details.includes(customer.accountId)).map((item) => ({ at: item.at, actor: item.actor, action: item.action }))}
           isSuperAdmin={isSuperAdmin}
           onClose={() => setCustomerId(null)}
@@ -951,46 +947,6 @@ export function AdminPortal() {
         />
       ) : null}
 
-      {ticket ? (
-        <TicketPanel
-          ticket={ticket}
-          users={state.users}
-          onClose={() => setTicketId(null)}
-          onAssign={(name) => {
-            persist((current) => ({ ...current, tickets: current.tickets.map((item) => item.id === ticket.id ? { ...item, assignedTo: name } : item) }));
-            log("Ticket assigned", ticket.ticketId, name, "Support");
-            setToast(`Assigned to ${name}`);
-          }}
-          onPriority={(priority) => {
-            persist((current) => ({ ...current, tickets: current.tickets.map((item) => item.id === ticket.id ? { ...item, priority } : item) }));
-            log("Priority changed", ticket.ticketId, priority, "Support");
-          }}
-          onReply={(body, resolve) => {
-            persist((current) => ({
-              ...current,
-              tickets: current.tickets.map((item) => item.id === ticket.id ? {
-                ...item,
-                lastReply: "Just now",
-                status: resolve ? "Resolved" : item.status === "Open" ? "In Progress" : item.status,
-                messages: [...item.messages, { from: "admin", body, at: "Just now", author: "Alex Rivera" }],
-              } : item),
-            }));
-            log(resolve ? "Support reply and resolved" : "Support reply", ticket.ticketId, body, "Support");
-            setToast(resolve ? "Reply sent and resolved" : "Reply sent");
-          }}
-          onResolve={() => {
-            persist((current) => ({ ...current, tickets: current.tickets.map((item) => item.id === ticket.id ? { ...item, status: "Resolved" } : item) }));
-            log("Ticket resolved", ticket.ticketId, ticket.subject, "Support");
-            setToast("Ticket resolved");
-          }}
-          onSaveNotes={(notes) => {
-            persist((current) => ({ ...current, tickets: current.tickets.map((item) => item.id === ticket.id ? { ...item, notes } : item) }));
-            log("Internal notes saved", ticket.ticketId, notes, "Support");
-            setToast("Internal notes saved");
-          }}
-        />
-      ) : null}
-
       {addCustomerOpen ? (
         <AddCustomerModal
           onClose={() => setAddCustomerOpen(false)}
@@ -1035,37 +991,6 @@ export function AdminPortal() {
                 setToast(err instanceof Error ? err.message : "Unable to add account");
               }
             })();
-          }}
-        />
-      ) : null}
-
-      {addTicketOpen ? (
-        <AddTicketModal
-          customers={state.customers}
-          onClose={() => setAddTicketOpen(false)}
-          onSave={(draft) => {
-            const owner = state.customers.find((item) => item.id === draft.customerId);
-            if (!owner) return;
-            const created: AdminTicket = {
-              id: `t-${Date.now()}`,
-              ticketId: nextTicketId(state.tickets),
-              customerId: owner.id,
-              customerName: owner.name,
-              customerRole: owner.role,
-              subject: draft.subject,
-              status: "Open",
-              priority: draft.priority,
-              assignedTo: "Unassigned",
-              created: "Just now",
-              lastReply: "—",
-              notes: "",
-              messages: [{ from: "admin", body: draft.subject, at: "Just now", author: "Alex Rivera" }],
-            };
-            persist((current) => ({ ...current, tickets: [created, ...current.tickets] }));
-            log("Ticket created", created.ticketId, created.subject, "Support");
-            setAddTicketOpen(false);
-            setTicketId(created.id);
-            setToast("Ticket created");
           }}
         />
       ) : null}
@@ -1124,7 +1049,7 @@ export function AdminPortal() {
         accent="#B4552F"
         tab={tab}
         main={["customers", "dashboard", "support", "users"]}
-        items={(Object.keys(TAB_TITLES) as Tab[]).map((id) => ({ id, label: TAB_TITLES[id], badge: id === "support" ? openTickets : undefined }))}
+        items={(Object.keys(TAB_TITLES) as Tab[]).map((id) => ({ id, label: TAB_TITLES[id], badge: id === "support" ? needsHumanCount : undefined }))}
         who={adminName}
         sub={isSuperAdmin ? "Super Admin" : "CS Rep"}
         onTab={(id) => setTab(id as Tab)}
@@ -1166,28 +1091,6 @@ function AddCustomerModal({ onClose, onSave }: { onClose: () => void; onSave: (d
         <input className="adp-input" style={{ marginBottom: 8 }} type="email" placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} required />
         <input className="adp-input" style={{ marginBottom: 12 }} placeholder="Phone (optional)" value={phone} onChange={(event) => setPhone(event.target.value)} />
         <button type="submit" className="admin-topbar-btn" style={{ width: "100%" }}>Send invite</button>
-      </form>
-    </ModalShell>
-  );
-}
-
-function AddTicketModal({ customers, onClose, onSave }: { customers: AdminCustomer[]; onClose: () => void; onSave: (draft: { customerId: string; subject: string; priority: AdminTicket["priority"] }) => void }) {
-  const [customerId, setCustomerId] = useState(customers[0]?.id ?? "");
-  const [subject, setSubject] = useState("");
-  const [priority, setPriority] = useState<AdminTicket["priority"]>("Normal");
-  return (
-    <ModalShell title="New ticket" onClose={onClose}>
-      <form onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ customerId, subject, priority }); }}>
-        <select className="adp-select" style={{ marginBottom: 8 }} value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
-          {customers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-        <input className="adp-input" style={{ marginBottom: 8 }} placeholder="Subject" value={subject} onChange={(event) => setSubject(event.target.value)} required />
-        <select className="adp-select" style={{ marginBottom: 12 }} value={priority} onChange={(event) => setPriority(event.target.value as AdminTicket["priority"])}>
-          <option>High</option>
-          <option>Normal</option>
-          <option>Low</option>
-        </select>
-        <button type="submit" className="admin-topbar-btn" style={{ width: "100%" }}>Create ticket</button>
       </form>
     </ModalShell>
   );
