@@ -39,6 +39,9 @@ export type Profile = {
   notify_rate_drop?: boolean | null;
   notify_digest?: boolean | null;
   notification_email?: string | null;
+  setup_step?: number | null;
+  setup_updated_at?: string | null;
+  must_change_password?: boolean | null;
 };
 
 export type Home = {

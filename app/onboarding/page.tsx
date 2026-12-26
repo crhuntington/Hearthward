@@ -49,6 +49,10 @@ export default function OnboardingPage() {
         router.replace("/login");
         return;
       }
+      if (session.mode !== "demo" && session.profile.must_change_password) {
+        router.replace("/create-password");
+        return;
+      }
       if (session.profile.onboarding_completed) {
         router.replace(destinationForProfile(session.profile));
         return;

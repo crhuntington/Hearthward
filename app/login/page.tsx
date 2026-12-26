@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { InstallModal } from "@/components/InstallPanel";
 import { destinationForProfile, enterDemo, signInWithPassword } from "@/lib/data";
+import { getAuthEmailSender } from "@/lib/email-config";
 import { portalPath } from "@/lib/portal-store";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { DemoRole } from "@/lib/types";
@@ -18,6 +19,9 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const supportEmail = getAuthEmailSender();
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -29,7 +33,7 @@ export default function LoginPage() {
     }
     setBusy(true);
     try {
-      const session = await signInWithPassword(email, password, role);
+      const session = await signInWithPassword(email, password);
       router.push(destinationForProfile(session.profile));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
@@ -41,6 +45,16 @@ export default function LoginPage() {
   function startDemo(nextRole: DemoRole) {
     enterDemo(nextRole);
     router.push(portalPath(nextRole));
+  }
+
+  async function copySupportEmail() {
+    try {
+      await navigator.clipboard.writeText(supportEmail);
+      setCopied(true);
+    } catch {
+      window.prompt("Copy this email", supportEmail);
+      setCopied(true);
+    }
   }
 
   return (
@@ -56,24 +70,36 @@ export default function LoginPage() {
       <div className="login-tagline">Your home, always looked after.</div>
       <form className="login-card" onSubmit={onSubmit}>
         <div className="login-title">Welcome back</div>
-        <div className="login-sub">Sign in to your account. Choose your role to get started.</div>
-        <div className="login-role-row">
-          <RoleButton id="role-homeowner" selected={role === "homeowner"} onClick={() => setRole("homeowner")} label="Homeowner" />
-          <RoleButton id="role-agent" selected={role === "agent"} onClick={() => setRole("agent")} label="Real Estate Agent" />
-          <RoleButton id="role-lender" selected={role === "lender"} onClick={() => setRole("lender")} label="Mortgage Lender" />
-          <RoleButton id="role-admin" selected={role === "admin"} onClick={() => setRole("admin")} label="Admin" admin />
+        <div className="login-sub">
+          {configured ? "Sign in to your account." : "Sign in to your account. Choose your role to get started."}
         </div>
+        {!configured ? (
+          <div className="login-role-row">
+            <RoleButton id="role-homeowner" selected={role === "homeowner"} onClick={() => setRole("homeowner")} label="Homeowner" />
+            <RoleButton id="role-agent" selected={role === "agent"} onClick={() => setRole("agent")} label="Real Estate Agent" />
+            <RoleButton id="role-lender" selected={role === "lender"} onClick={() => setRole("lender")} label="Mortgage Lender" />
+            <RoleButton id="role-admin" selected={role === "admin"} onClick={() => setRole("admin")} label="Admin" admin />
+          </div>
+        ) : null}
         <div className="login-field">
           <div className="login-field-label">Email address</div>
           <input className="login-input" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required={configured} />
         </div>
         <div className="login-field">
-          <div className="login-field-label">Password</div>
+          <div className="login-field-row">
+            <div className="login-field-label">Password</div>
+            <Link href="/forgot-password" className="login-inline-link">
+              Forgot password?
+            </Link>
+          </div>
           <input className="login-input" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required={configured} />
         </div>
         {error ? <p style={{ color: "#993C1D", fontSize: 13, marginBottom: 8 }}>{error}</p> : null}
         <button className="login-btn" type="submit" disabled={busy}>
           {busy ? "Signing in…" : configured ? "Sign in" : `Continue as ${role}`}
+        </button>
+        <button type="button" className="login-help-btn" onClick={() => setHelpOpen(true)}>
+          Need help logging in?
         </button>
         <div className="login-demo-row">
           <button type="button" className="login-demo-btn" onClick={() => startDemo("homeowner")}>
@@ -101,6 +127,28 @@ export default function LoginPage() {
       </form>
       <div className="login-footer">Toft © 2026</div>
       <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />
+      {helpOpen ? (
+        <div className="install-modal" onClick={() => setHelpOpen(false)} role="presentation">
+          <div className="install-card login-help-card" onClick={(event) => event.stopPropagation()} role="dialog" aria-labelledby="login-help-title">
+            <div id="login-help-title" className="login-title">
+              Need help logging in?
+            </div>
+            <p className="login-sub" style={{ marginBottom: 12 }}>
+              Toft support can help you get back into your account. Email us and we will reply as soon as we can.
+            </p>
+            <div className="login-help-email">{supportEmail}</div>
+            <button type="button" className="login-btn" onClick={() => void copySupportEmail()}>
+              {copied ? "Email copied" : "Copy email"}
+            </button>
+            <Link href="/forgot-password" className="login-btn login-help-reset">
+              Send password reset
+            </Link>
+            <button type="button" className="pill-btn" onClick={() => setHelpOpen(false)} style={{ width: "100%", marginTop: 10 }}>
+              Close
+            </button>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

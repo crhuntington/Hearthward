@@ -27,6 +27,10 @@ export function AuthGate({
           router.replace("/login");
           return;
         }
+        if (session.mode !== "demo" && session.profile.must_change_password) {
+          router.replace("/create-password");
+          return;
+        }
         if (requireOnboarding && !session.profile.onboarding_completed) {
           router.replace("/onboarding");
           return;
