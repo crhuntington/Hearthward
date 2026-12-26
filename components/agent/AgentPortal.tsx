@@ -21,6 +21,7 @@ import type { AgentBundle, AgentInvite, Broadcast, MessageThread } from "@/lib/t
 import { AGENT_PLAN_KEYS, BILLING_PLANS, type BillingPlanKey } from "@/lib/billing-plans";
 import { canCallBillingApi, openBillingPortal, startCheckout } from "@/lib/billing-client";
 import { isDemoSession } from "@/lib/demo-store";
+import { HelpButton } from "@/components/support/HelpButton";
 
 type Tab = "dashboard" | "clients" | "messages" | "broadcast" | "partners" | "profile" | "subscription";
 type SortKey = "name" | "health" | "active";
@@ -650,6 +651,7 @@ export function AgentPortal() {
         onSignOut={async () => { await signOutEverywhere(); router.push("/login"); }}
       />
       <Toast message={toast} onDone={() => setToast(null)} />
+      <HelpButton role="agent" userId={bundle.profile.id} name={bundle.profile.full_name || "Agent"} email={bundle.profile.email} screen={tab} />
     </div>
   );
 }

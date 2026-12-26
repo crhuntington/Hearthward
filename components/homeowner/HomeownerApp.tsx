@@ -9,6 +9,7 @@ import { GuidedTour, TOUR_STOP_COUNT } from "@/components/homeowner/GuidedTour";
 import { ProfileTab } from "@/components/homeowner/ProfileTab";
 import { PhotoSlots, SystemDetail } from "@/components/homeowner/SystemDetail";
 import { InstallModal } from "@/components/InstallPanel";
+import { HelpButton } from "@/components/support/HelpButton";
 import { BOOSTERS } from "@/lib/boosters";
 import { FREQUENCY_OPTIONS, HOME_SYSTEMS, REMINDER_OPTIONS, SYSTEM_CATEGORIES, APPLIANCE_CATEGORIES, frequencyLabel } from "@/lib/catalog";
 import {
@@ -313,6 +314,7 @@ export function HomeownerApp() {
         </Sheet>
       ) : null}
       <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />
+      <HelpButton role="homeowner" userId={bundle.profile.id} name={bundle.profile.full_name || "Homeowner"} email={bundle.profile.email} screen={tab} />
     </DesktopStage>
   );
 }

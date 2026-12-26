@@ -19,6 +19,7 @@ import type { Broadcast, LenderBundle, MessageThread } from "@/lib/types";
 import { BILLING_PLANS, LENDER_PLAN_KEYS, type BillingPlanKey } from "@/lib/billing-plans";
 import { canCallBillingApi, openBillingPortal, startCheckout } from "@/lib/billing-client";
 import { isDemoSession } from "@/lib/demo-store";
+import { HelpButton } from "@/components/support/HelpButton";
 
 type Tab = "dashboard" | "clients" | "inquiries" | "messages" | "broadcast" | "profile" | "subscription";
 type SortKey = "name" | "rate" | "equity" | "balance";
@@ -470,6 +471,7 @@ export function LenderPortal() {
         onSignOut={async () => { await signOutEverywhere(); router.push("/login"); }}
       />
       <Toast message={toast} onDone={() => setToast(null)} />
+      <HelpButton role="lender" userId={bundle.profile.id} name={bundle.profile.full_name || "Lender"} email={bundle.profile.email} screen={tab} />
     </div>
   );
 }

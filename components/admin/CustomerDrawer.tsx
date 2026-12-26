@@ -6,15 +6,15 @@ import {
   REFERRER_OPTIONS,
   completedSetupCount,
   type AdminCustomer,
-  type AdminTicket,
 } from "@/lib/admin-store";
+import { formatSupportTime, ticketLabel, type SupportTicket } from "@/lib/support-types";
 import { HeaderRolePill, StatusPill } from "@/components/admin/admin-ui";
 
 type ModalKind = "reset" | "temp" | "signout" | "tfa" | "suspend" | "delete" | "edit" | null;
 
 type Props = {
   customer: AdminCustomer;
-  tickets: AdminTicket[];
+  tickets: SupportTicket[];
   history: { at: string; actor: string; action: string }[];
   isSuperAdmin: boolean;
   onClose: () => void;
@@ -78,7 +78,7 @@ export function CustomerDrawer({
 
   const setupDone = completedSetupCount(customer);
   const hasPassword = setupDone >= 3 || customer.passwordSet;
-  const relatedTickets = tickets.filter((ticket) => ticket.customerId === customer.id);
+  const relatedTickets = tickets.filter((ticket) => ticket.user_id === customer.id || ticket.customer_name === customer.name);
   const deleted = Boolean(customer.deletedAt);
   const suspended = customer.status === "Suspended";
 
@@ -245,7 +245,7 @@ export function CustomerDrawer({
               <button key={ticket.id} type="button" className="adp-ticket-row" onClick={() => onOpenTicket(ticket.id)}>
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 500, color: "#22303E" }}>{ticket.subject}</div>
-                  <div style={{ fontSize: 11, color: "#8C8478" }}>{ticket.ticketId} • {ticket.created}</div>
+                  <div style={{ fontSize: 11, color: "#8C8478" }}>{ticketLabel(ticket.number)} • {formatSupportTime(ticket.created_at)}</div>
                 </div>
                 <StatusPill status={ticket.status} />
               </button>

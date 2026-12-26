@@ -7,6 +7,7 @@ import { InstallModal } from "@/components/InstallPanel";
 import { destinationForProfile, enterDemo, signInWithPassword } from "@/lib/data";
 import { getAuthEmailSender } from "@/lib/email-config";
 import { portalPath } from "@/lib/portal-store";
+import { submitGuestTicket } from "@/lib/support-client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { DemoRole } from "@/lib/types";
 
@@ -21,6 +22,13 @@ export default function LoginPage() {
   const [installOpen, setInstallOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestMessage, setGuestMessage] = useState("");
+  const [guestHoneypot, setGuestHoneypot] = useState("");
+  const [guestBusy, setGuestBusy] = useState(false);
+  const [guestDone, setGuestDone] = useState(false);
+  const [guestError, setGuestError] = useState<string | null>(null);
   const supportEmail = getAuthEmailSender();
 
   async function onSubmit(event: FormEvent) {
@@ -138,16 +146,47 @@ export default function LoginPage() {
               Need help logging in?
             </div>
             <p className="login-sub" style={{ marginBottom: 12 }}>
-              Toft support can help you get back into your account. Email us and we will reply as soon as we can.
+              Send a support ticket and a person will help you get back into your account. You can also email {supportEmail}.
             </p>
-            <div className="login-help-email">{supportEmail}</div>
+            {guestDone ? (
+              <p className="login-sub">Thanks — we received your request and will reply by email.</p>
+            ) : (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setGuestBusy(true);
+                  setGuestError(null);
+                  void submitGuestTicket({ name: guestName, email: guestEmail, message: guestMessage, company_website: guestHoneypot })
+                    .then(() => setGuestDone(true))
+                    .catch((err) => setGuestError(err instanceof Error ? err.message : "Unable to send your request."))
+                    .finally(() => setGuestBusy(false));
+                }}
+              >
+                <div className="login-field">
+                  <div className="login-field-label">Name</div>
+                  <input className="login-input" value={guestName} onChange={(event) => setGuestName(event.target.value)} required />
+                </div>
+                <div className="login-field">
+                  <div className="login-field-label">Email</div>
+                  <input className="login-input" type="email" value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} required />
+                </div>
+                <div className="login-field">
+                  <div className="login-field-label">What happened?</div>
+                  <textarea className="login-input" style={{ height: 88, paddingTop: 10 }} value={guestMessage} onChange={(event) => setGuestMessage(event.target.value)} required />
+                </div>
+                <input className="login-honeypot" tabIndex={-1} autoComplete="off" value={guestHoneypot} onChange={(event) => setGuestHoneypot(event.target.value)} aria-hidden="true" />
+                {guestError ? <p style={{ color: "#993C1D", fontSize: 13, marginBottom: 8 }}>{guestError}</p> : null}
+                <button className="login-btn" type="submit" disabled={guestBusy}>{guestBusy ? "Sending…" : "Send ticket"}</button>
+              </form>
+            )}
+            <div className="login-help-email" style={{ marginTop: 12 }}>{supportEmail}</div>
             <button type="button" className="login-btn" onClick={() => void copySupportEmail()}>
               {copied ? "Email copied" : "Copy email"}
             </button>
             <Link href="/forgot-password" className="login-btn login-help-reset">
               Send password reset
             </Link>
-            <button type="button" className="pill-btn" onClick={() => setHelpOpen(false)} style={{ width: "100%", marginTop: 10 }}>
+            <button type="button" className="pill-btn" onClick={() => { setHelpOpen(false); setGuestDone(false); }} style={{ width: "100%", marginTop: 10 }}>
               Close
             </button>
           </div>
