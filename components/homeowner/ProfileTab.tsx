@@ -5,10 +5,8 @@ import { QrBlock } from "@/components/QrBlock";
 import { accessSummary, defaultsForRole, MEMBER_ROLES, propertyLabel, propertyMeta, roleChipClass } from "@/lib/access";
 import { getLiveAppUrl } from "@/lib/app-url";
 import {
-  addDocument,
   addProperty,
   cancelMemberInvite,
-  deleteDocument,
   inviteMember,
   isValidConnectCode,
   removeMember,
@@ -21,6 +19,7 @@ import {
   updateHome,
   updateMember,
 } from "@/lib/data";
+import { DocumentVault, DocumentViewer } from "@/components/homeowner/DocumentVault";
 import { initials, money, monthlyPayment, pct } from "@/lib/money";
 import { LegalLinks } from "@/components/LegalLinks";
 import { ConfirmModal } from "@/components/portal/shared";
@@ -174,7 +173,7 @@ export function ProfileTab({
         </button>
         <LegalLinks />
       </div>
-      {pdf ? <PdfDrawer doc={pdf} home={home} onClose={() => setPdf(null)} /> : null}
+      {pdf ? <DocumentViewer doc={pdf} home={home} bundle={bundle} onClose={() => setPdf(null)} onReload={onReload} /> : null}
     </div>
   );
 }
@@ -882,240 +881,6 @@ function ConnectCard({
   );
 }
 
-function DocumentVault({
-  home,
-  documents,
-  onReload,
-  onOpen,
-}: {
-  home: Home | null;
-  documents: HomeDocument[];
-  onReload: () => Promise<void>;
-  onOpen: (doc: HomeDocument) => void;
-}) {
-  const [open, setOpen] = useState(true);
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const standard = ["Home Inspection Report", "Closing Disclosure", "Homeowners Insurance"];
-  const rows = [
-    ...documents,
-    ...standard
-      .filter((name) => !documents.some((doc) => doc.name === name))
-      .map(
-        (name) =>
-          ({
-            id: `missing-${name}`,
-            home_id: home?.id ?? "",
-            name,
-            category: name,
-            file_name: null,
-            file_size: null,
-            mime_type: null,
-            uploaded_at: "",
-            notes: "Not uploaded yet",
-            created_at: "",
-          }) as HomeDocument,
-      ),
-  ];
-  return (
-    <>
-      <div className="sl">Document vault</div>
-      <div className="section-card">
-        <button type="button" className="section-toggle" onClick={() => setOpen((value) => !value)} style={{ width: "100%", background: "transparent", border: "none" }}>
-          <div className="section-toggle-title">Document vault</div>
-          <span className="section-edit-label">{open ? "Hide" : "View"}</span>
-        </button>
-        <div className={`section-body ${open ? "open" : ""}`} style={{ padding: 0 }}>
-          {rows.map((doc) => (
-            <div key={doc.id} className="doc-row">
-              <span className="pdf-badge">{doc.mime_type?.startsWith("image/") ? "IMG" : "PDF"}</span>
-              <button type="button" className="doc-info" onClick={() => doc.file_name && onOpen(doc)} style={{ background: "none", border: "none", textAlign: "left" }}>
-                <div className="doc-name">{doc.name}</div>
-                <div className="doc-meta">{doc.file_size ? `${doc.file_size} · ${doc.notes ?? ""}` : doc.notes || "Not uploaded yet"}</div>
-              </button>
-              {doc.file_name ? (
-                <button
-                  type="button"
-                  className="doc-btn"
-                  title="Download"
-                  onClick={() => downloadDocument(doc)}
-                >
-                  ↓
-                </button>
-              ) : null}
-              {doc.file_name && !doc.id.startsWith("missing-") ? (
-                <button
-                  type="button"
-                  className="doc-btn"
-                  title="Delete"
-                  onClick={async () => {
-                    if (!confirm(`Delete ${doc.name}?`)) return;
-                    await deleteDocument(doc.id);
-                    await onReload();
-                  }}
-                >
-                  ×
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="doc-btn"
-                title="Email"
-                onClick={() => {
-                  window.location.href = `mailto:?subject=${encodeURIComponent(doc.name)}&body=${encodeURIComponent(`Sharing ${doc.name} for ${home?.address ?? "my home"}.`)}`;
-                }}
-              >
-                ✉
-              </button>
-            </div>
-          ))}
-          {!documents.some((doc) => doc.name === "Warranty") ? (
-            <div className="doc-row">
-              <span className="pdf-badge">PDF</span>
-              <div className="doc-info">
-                <div className="doc-name">Warranty</div>
-                <div className="doc-meta">Not uploaded yet</div>
-              </div>
-              <button type="button" className="doc-btn" title="Upload" onClick={() => setUploadOpen(true)}>
-                ↑
-              </button>
-            </div>
-          ) : null}
-          <div style={{ padding: "10px 14px" }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "#22303E", marginBottom: 6 }}>Other Documents</div>
-            <button type="button" className="add-btn-dashed" onClick={() => setUploadOpen(true)}>
-              Upload a document
-            </button>
-          </div>
-        </div>
-      </div>
-      {uploadOpen && home ? (
-        <UploadDocModal
-          homeId={home.id}
-          onClose={() => setUploadOpen(false)}
-          onSaved={async () => {
-            setUploadOpen(false);
-            await onReload();
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function UploadDocModal({ homeId, onClose, onSaved }: { homeId: string; onClose: () => void; onSaved: () => Promise<void> }) {
-  const [name, setName] = useState("Other document");
-  const [fileName, setFileName] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <div className="sheet-overlay" onClick={onClose}>
-      <div className="sheet-card" onClick={(event) => event.stopPropagation()}>
-        <div className="custom-app-header">
-          <div style={{ color: "#fff", fontWeight: 700 }}>Upload a document</div>
-          <button type="button" className="custom-app-close" onClick={onClose}>
-            ×
-          </button>
-        </div>
-        <div style={{ padding: 16 }}>
-          <label className="input-label">Document name</label>
-          <input className="login-input" value={name} onChange={(e) => setName(e.target.value)} />
-          <label className="input-label" style={{ marginTop: 8 }}>
-            File
-          </label>
-          <input
-            className="login-input"
-            type="file"
-            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-            onChange={(e) => {
-              const next = e.target.files?.[0] ?? null;
-              setFile(next);
-              setFileName(next?.name ?? "");
-            }}
-          />
-          {error ? <p style={{ color: "#993C1D", fontSize: 12 }}>{error}</p> : null}
-          <button
-            type="button"
-            className="login-btn"
-            onClick={async () => {
-              if (file && file.size > 5 * 1024 * 1024) {
-                setError("Files must be 5 MB or smaller.");
-                return;
-              }
-              const fileData = file ? await readFileAsDataUrl(file) : null;
-              await addDocument({
-                homeId,
-                name,
-                fileName: fileName || `${name}.pdf`,
-                fileSize: file ? `${Math.max(1, Math.round(file.size / 1024))} KB` : "Uploaded",
-                mimeType: file?.type || "application/pdf",
-                category: name === "Warranty" ? "Warranty" : "Other",
-                fileData,
-              });
-              await onSaved();
-            }}
-          >
-            Save to vault
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PdfDrawer({ doc, home, onClose }: { doc: HomeDocument; home: Home | null; onClose: () => void }) {
-  return (
-    <div className="pdf-viewer open" id="pdf-viewer" style={{ display: "flex" }}>
-      <div className="pdf-viewer-header">
-        <button type="button" className="pdf-viewer-back" onClick={onClose} aria-label="Close">
-          ←
-        </button>
-        <div className="pdf-viewer-title">{doc.name}</div>
-        <div className="pdf-viewer-actions">
-          <button
-            type="button"
-            className="pdf-viewer-btn"
-            onClick={() => {
-              window.location.href = `mailto:?subject=${encodeURIComponent(doc.name)}`;
-            }}
-          >
-            Email
-          </button>
-          <button
-            type="button"
-            className="pdf-viewer-btn"
-            onClick={async () => {
-              if (navigator.share) {
-                try {
-                  await navigator.share({ title: doc.name, text: `${doc.name} for ${home?.address ?? "my home"}` });
-                  return;
-                } catch {
-                  // Fall through to download when share is cancelled or unavailable.
-                }
-              }
-              downloadDocument(doc);
-            }}
-          >
-            Save / Share
-          </button>
-        </div>
-      </div>
-      <div className="pdf-viewer-scroll">
-        <div className="pdf-page">
-          <div className="pdf-page-header">
-            <div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: "#22303E" }}>{doc.name}</div>
-              <div style={{ fontSize: 11, color: "#8C8478" }}>
-                {home?.address}, {home?.city} {home?.state}
-              </div>
-            </div>
-            <div className="pdf-page-num">Page 1 of 1</div>
-          </div>
-          <DocumentPreview doc={doc} />
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function SharedAccessView({
   bundle,
@@ -1139,7 +904,7 @@ function SharedAccessView({
   }, [bundle.homes, bundle.members]);
 
   return (
-    <div className="tab active" id="tab-profile">
+    <div className="tab active" id="profile-shared-access" data-testid="shared-access-page">
       <div className="phd-back" style={{ paddingBottom: 12 }}>
         <button type="button" className="back-btn" onClick={onBack}>
           ← Back to profile
@@ -1316,7 +1081,7 @@ function MemberEditor({
     setDraft({ ...draft, role, ...defaultsForRole(role) });
   }
   return (
-    <div className="tab active" id="tab-profile">
+    <div className="tab active" id={`profile-shared-member-${member.id}`} data-testid="shared-access-member">
       <div className="phd-back">
         <button type="button" className="back-btn" onClick={onBack}>
           ← Back to members
@@ -1367,17 +1132,7 @@ function MemberEditor({
         <ToggleRow label="Trusted Partners" sub="View and contact vetted contractors" checked={draft.tab_partners} onChange={(tab_partners) => setDraft({ ...draft, tab_partners })} />
         <ToggleRow label="Profile & settings" sub="View home details and mortgage info (read-only)" checked={draft.tab_profile} onChange={(tab_profile) => setDraft({ ...draft, tab_profile })} />
       </div>
-      <div className="sl">Document access</div>
-      <div className="card">
-        <ToggleRow label="Inspection report" sub="Home inspection PDF" checked={draft.doc_inspection} onChange={(doc_inspection) => setDraft({ ...draft, doc_inspection })} />
-        <ToggleRow
-          label="Closing disclosure"
-          sub={draft.role === "Tenant" ? "Sensitive · Not recommended for tenants" : "Sensitive"}
-          checked={draft.doc_closing}
-          onChange={(doc_closing) => setDraft({ ...draft, doc_closing })}
-        />
-        <ToggleRow label="Homeowner's insurance" sub="Policy declarations" checked={draft.doc_insurance} onChange={(doc_insurance) => setDraft({ ...draft, doc_insurance })} />
-      </div>
+      <MemberDocumentVaultSection memberId={member.id} draft={draft} setDraft={setDraft} />
       <div className="sl">Notifications</div>
       <div className="card">
         <ToggleRow label="Maintenance reminders" sub="Forward task due reminders to this member" checked={draft.notify_maint} onChange={(notify_maint) => setDraft({ ...draft, notify_maint })} />
@@ -1442,6 +1197,49 @@ function MemberEditor({
   );
 }
 
+function MemberDocumentVaultSection({
+  memberId,
+  draft,
+  setDraft,
+}: {
+  memberId: string;
+  draft: SharedAccessMember;
+  setDraft: (value: SharedAccessMember) => void;
+}) {
+  const [open, setOpen] = useState(true);
+  const sectionId = `shared-member-document-vault-${memberId}`;
+  const bodyId = `${sectionId}-body`;
+  return (
+    <>
+      <div className="sl">Document vault</div>
+      <div className="section-card" id={sectionId} data-testid="shared-document-vault">
+        <button
+          type="button"
+          className="section-toggle"
+          data-testid="shared-document-vault-toggle"
+          onClick={() => setOpen((value) => !value)}
+          style={{ width: "100%", background: "transparent", border: "none" }}
+          aria-expanded={open}
+          aria-controls={bodyId}
+        >
+          <div className="section-toggle-title">Document vault</div>
+          <span className="section-edit-label">{open ? "Hide" : "View"}</span>
+        </button>
+        <div id={bodyId} className={`section-body ${open ? "open" : ""}`}>
+          <ToggleRow label="Inspection report" sub="Home inspection PDF" checked={draft.doc_inspection} onChange={(doc_inspection) => setDraft({ ...draft, doc_inspection })} />
+          <ToggleRow
+            label="Closing disclosure"
+            sub={draft.role === "Tenant" ? "Sensitive · Not recommended for tenants" : "Sensitive"}
+            checked={draft.doc_closing}
+            onChange={(doc_closing) => setDraft({ ...draft, doc_closing })}
+          />
+          <ToggleRow label="Homeowner's insurance" sub="Policy declarations" checked={draft.doc_insurance} onChange={(doc_insurance) => setDraft({ ...draft, doc_insurance })} />
+        </div>
+      </div>
+    </>
+  );
+}
+
 function ToggleRow({ label, sub, checked, onChange }: { label: string; sub: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
     <div className="toggle-row">
@@ -1490,7 +1288,7 @@ function AgentProfileView({ agent, onBack }: { agent: HomeownerBundle["agent"]; 
   const showEmail = Boolean(agent?.email) && !demoRylar;
   const firstName = (agent?.full_name ?? "Rylar Masco").split(" ")[0] || "Rylar";
   return (
-    <div className="tab active" id="tab-profile">
+    <div className="tab active" id="profile-agent-detail">
       <div className="phd-back">
         <button type="button" className="back-btn" onClick={onBack}>
           ← Back to profile
@@ -1582,7 +1380,7 @@ function AgentProfileView({ agent, onBack }: { agent: HomeownerBundle["agent"]; 
 
 function LenderProfileView({ lender, home, onBack }: { lender: ConnectedLender | null; home: Home | null; onBack: () => void }) {
   return (
-    <div className="tab active" id="tab-profile">
+    <div className="tab active" id="profile-lender-detail">
       <div className="phd-back">
         <button type="button" className="back-btn" onClick={onBack}>
           ← Back to profile
@@ -1706,55 +1504,3 @@ function ScanCodeSheet({
   );
 }
 
-function DocumentPreview({ doc }: { doc: HomeDocument }) {
-  if (doc.file_data?.startsWith("data:image/")) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={doc.file_data} alt={doc.name} style={{ width: "100%", borderRadius: 8 }} />
-    );
-  }
-  if (doc.file_data?.startsWith("data:application/pdf") || doc.mime_type === "application/pdf") {
-    if (doc.file_data) {
-      return <iframe title={doc.name} src={doc.file_data} style={{ width: "100%", height: 360, border: "none" }} />;
-    }
-  }
-  if (doc.file_data?.startsWith("data:text/") || doc.mime_type?.startsWith("text/")) {
-    const text = doc.file_data ? decodeDataUrl(doc.file_data) : doc.notes || "";
-    return <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, color: "#3D4B5C" }}>{text}</pre>;
-  }
-  return (
-    <p style={{ fontSize: 12, color: "#3D4B5C", lineHeight: 1.6 }}>
-      {doc.file_data ? `${doc.file_name ?? doc.name} is ready to download.` : `${doc.name} preview. ${doc.notes || "Upload a file to see the real document here."}`}
-    </p>
-  );
-}
-
-function downloadDocument(doc: HomeDocument) {
-  const link = document.createElement("a");
-  if (doc.file_data) {
-    link.href = doc.file_data;
-  } else {
-    const blob = new Blob([`${doc.name}\n${doc.notes ?? ""}`], { type: "text/plain" });
-    link.href = URL.createObjectURL(blob);
-  }
-  link.download = doc.file_name || `${doc.name}.pdf`;
-  link.click();
-}
-
-function readFileAsDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-
-function decodeDataUrl(value: string) {
-  try {
-    const payload = value.split(",")[1] ?? "";
-    return atob(payload);
-  } catch {
-    return value;
-  }
-}

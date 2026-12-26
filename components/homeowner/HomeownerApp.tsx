@@ -45,6 +45,7 @@ import {
   yearsWithEntries,
 } from "@/lib/service-log";
 import { isDemoSession } from "@/lib/demo-store";
+import { memberCanSeeDocument } from "@/lib/documents";
 import { useHomeowner } from "@/lib/useHomeowner";
 import type { Appliance, Home, HomeSystem, MaintenanceTask, ServiceKind, ServiceLog, TaskHistoryEvent } from "@/lib/types";
 
@@ -101,14 +102,7 @@ export function HomeownerApp() {
     partners: member ? member.tab_partners : true,
     profile: member ? member.tab_profile : true,
   };
-  const visibleDocs = bundle.documents.filter((doc) => {
-    if (!member) return true;
-    const category = (doc.category ?? doc.name).toLowerCase();
-    if (category.includes("inspect")) return member.doc_inspection;
-    if (category.includes("clos")) return member.doc_closing;
-    if (category.includes("insur")) return member.doc_insurance;
-    return true;
-  });
+  const visibleDocs = bundle.documents.filter((doc) => memberCanSeeDocument(member, doc));
   const enabledIds = new Set(bundle.systems.filter((system) => system.enabled).map((system) => system.id));
   const openTasks = bundle.tasks
     .filter((task) => task.status !== "completed" && task.enabled !== false && (!task.system_id || enabledIds.has(task.system_id) || bundle.appliances.some((item) => item.id === task.system_id)))
