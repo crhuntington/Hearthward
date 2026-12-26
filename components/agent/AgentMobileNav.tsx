@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { MoreNavIcon, PortalNavIcon } from "@/components/portal/NavIcons";
 
 export function AgentMobileNav({
   tab,
@@ -34,20 +35,23 @@ export function AgentMobileNav({
     <>
       <nav className="m-nav agent-m-nav" aria-label="Main" style={{ ["--m-accent" as string]: "#B4552F" }}>
         <button type="button" className={tab === "today" ? "on" : ""} data-tab="today" onClick={() => { setMoreOpen(false); setPlusOpen(false); onTab("today"); }}>
+          <PortalNavIcon id="today" />
           <span>Today</span>
         </button>
         <button type="button" className={tab === "clients" ? "on" : ""} data-tab="clients" onClick={() => { setMoreOpen(false); setPlusOpen(false); onTab("clients"); }}>
+          <PortalNavIcon id="clients" />
           <span>Clients</span>
         </button>
         <button type="button" className="agent-plus-btn" data-testid="agent-plus" aria-label="Quick actions" onClick={() => { setMoreOpen(false); setPlusOpen(true); }}>
           <span>+</span>
         </button>
         <button type="button" className={tab === "messages" ? "on" : ""} data-tab="messages" onClick={() => { setMoreOpen(false); setPlusOpen(false); onTab("messages"); }}>
+          <PortalNavIcon id="messages" />
           <span>Messages</span>
           {unread ? <span className="m-badge">{unread}</span> : null}
         </button>
         <button type="button" className={`m-morebtn ${moreActive ? "on" : ""}`} onClick={() => { setPlusOpen(false); setMoreOpen(true); }}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          <MoreNavIcon />
           <span>More</span>
         </button>
       </nav>

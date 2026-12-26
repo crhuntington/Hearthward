@@ -383,20 +383,22 @@ export function AgentPortal() {
 
           {tab === "clients" && !composerOpen ? (
             <div className="agent-tab-view active">
-              <div className="client-search-bar" style={{ flexWrap: "wrap", gap: 8 }}>
-                <div className="client-search-wrap" style={{ minWidth: 200 }}>
+              <div className="client-search-bar">
+                <div className="client-search-wrap">
                   <input className="client-search-input" placeholder="Search by name, email, or address..." value={search} onChange={(e) => setSearch(e.target.value)} />
                 </div>
-                {([["", "All"], ["atrisk", "At-risk"], ["attention", "Dormant"], ["healthy", "Active"]] as const).map(([id, label]) => (
-                  <button key={label} type="button" className={`client-filter-btn ${healthFilter === id ? "active" : ""}`} onClick={() => setHealthFilter(id)}>{label}</button>
-                ))}
-                <button type="button" className="client-filter-btn" onClick={() => setMoreFilters((open) => !open)}>More filters</button>
-                <select className="client-filter-btn" value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} aria-label="Sort clients">
-                  <option value="name">Name</option>
-                  <option value="value">Home value</option>
-                  <option value="rate">Rate</option>
-                  <option value="active">Last active</option>
-                </select>
+                <div className="client-filter-row">
+                  {([["", "All"], ["atrisk", "At-risk"], ["attention", "Dormant"], ["healthy", "Active"]] as const).map(([id, label]) => (
+                    <button key={label} type="button" className={`client-filter-btn ${healthFilter === id ? "active" : ""}`} onClick={() => setHealthFilter(id)}>{label}</button>
+                  ))}
+                  <button type="button" className="client-filter-btn" onClick={() => setMoreFilters((open) => !open)}>More filters</button>
+                  <select className="client-filter-btn" value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} aria-label="Sort clients">
+                    <option value="name">Name</option>
+                    <option value="value">Home value</option>
+                    <option value="rate">Rate</option>
+                    <option value="active">Last active</option>
+                  </select>
+                </div>
               </div>
               {moreFilters ? (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
