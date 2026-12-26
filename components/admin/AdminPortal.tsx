@@ -5,19 +5,33 @@ import { useRouter } from "next/navigation";
 import { CustomerDrawer } from "@/components/admin/CustomerDrawer";
 import { TicketPanel } from "@/components/admin/TicketPanel";
 import { Avatar, ModalShell, NavIcon, StatusPill, TypePill, activityTagClass, avatarColor } from "@/components/admin/admin-ui";
+import { PortalMobileNav } from "@/components/portal/MobileNav";
 import { PortalSwitch, Toast } from "@/components/portal/shared";
-import { fetchLiveAdminCustomers } from "@/lib/admin-accounts";
+import {
+  canCallAdminApi,
+  changeOwnPassword,
+  createAdminAccount,
+  createAdminTeamUser,
+  deleteAdminAccount,
+  fetchAdminAccounts,
+  fetchAdminAuditLog,
+  fetchAdminMe,
+  fetchAdminTeam,
+  patchAdminAccount,
+  patchAdminTeamUser,
+  runAdminAccountAction,
+} from "@/lib/admin-api";
+import { generateTempPassword } from "@/lib/admin-setup";
 import {
   PLAN_OPTIONS,
-  REFERRER_OPTIONS,
   downloadFile,
   loadAdminState,
-  mergeLiveCustomers,
   mutateAdminState,
   nextAccountId,
   nextTicketId,
   toCsv,
   defaultSetupSteps,
+  completedSetupCount,
   type AdminCustomer,
   type AdminRole,
   type AdminSalesRep,
@@ -27,10 +41,11 @@ import {
   type AdminUser,
 } from "@/lib/admin-store";
 import { signOutEverywhere } from "@/lib/data";
+import { isDemoSession } from "@/lib/demo-store";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password";
 
 type Tab = "customers" | "dashboard" | "support" | "referrals" | "billing" | "activity" | "settings" | "users";
-
-const PAGE_SIZE = 8;
+type AccountView = "all" | "setup" | "stuck" | "attention";
 
 function isInactive30(lastActive: string) {
   if (lastActive === "Never") return true;
@@ -38,7 +53,7 @@ function isInactive30(lastActive: string) {
   return Boolean(match && Number(match[1]) >= 30);
 }
 const TAB_TITLES: Record<Tab, string> = {
-  customers: "Customers",
+  customers: "Accounts",
   dashboard: "Dashboard",
   support: "Support",
   referrals: "Referrals",
@@ -48,15 +63,19 @@ const TAB_TITLES: Record<Tab, string> = {
   users: "Users",
 };
 const TAB_CTA: Record<Tab, string> = {
-  customers: "+ Add Customer",
+  customers: "+ Add Account",
   dashboard: "View Report",
   support: "+ New Ticket",
   referrals: "Download Report",
   billing: "Export Transactions",
   activity: "Export Log",
   settings: "Save All",
-  users: "+ Add User",
+  users: "+ Add user",
 };
+
+function isStuck(item: AdminCustomer) {
+  return item.status === "Setting Up" && (item.stalledDays ?? 0) >= 3;
+}
 
 export function AdminPortal() {
   const router = useRouter();
@@ -66,11 +85,19 @@ export function AdminPortal() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("All Types");
-  const [statusFilter, setStatusFilter] = useState("All Statuses");
+  const [statusFilter, setStatusFilter] = useState("All Status");
+  const [accountView, setAccountView] = useState<AccountView>("all");
+  const [showDeleted, setShowDeleted] = useState(false);
+  const [deletedAccounts, setDeletedAccounts] = useState<AdminCustomer[]>([]);
   const [inactiveOnly, setInactiveOnly] = useState(false);
   const [trialEndingOnly, setTrialEndingOnly] = useState(false);
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(true);
+  const [adminName, setAdminName] = useState("Alex Rivera");
+  const [billingSearch, setBillingSearch] = useState("");
+  const [pwCurrent, setPwCurrent] = useState("");
+  const [pwNext, setPwNext] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [pwError, setPwError] = useState("");
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [ticketId, setTicketId] = useState<string | null>(null);
   const [ticketSearch, setTicketSearch] = useState("");
@@ -89,15 +116,22 @@ export function AdminPortal() {
     const local = loadAdminState();
     setState(local);
     setSettingsDraft(local.settings);
-    void fetchLiveAdminCustomers().then((live) => {
-      if (!live.length) return;
-      setState((current) => {
-        if (!current) return current;
-        const merged = { ...current, customers: mergeLiveCustomers(current.customers, live) };
-        mutateAdminState(() => merged);
-        return merged;
-      });
-    });
+    if (!canCallAdminApi()) return;
+    void Promise.all([fetchAdminAccounts(), fetchAdminTeam(), fetchAdminAuditLog(), fetchAdminMe()])
+      .then(([accounts, team, audit, me]) => {
+        setIsSuperAdmin(me.isSuperAdmin);
+        setAdminName(me.name);
+        setState((current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            customers: accounts.accounts,
+            users: team.team.length ? team.team : current.users,
+            activity: audit.length ? audit : current.activity,
+          };
+        });
+      })
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -108,29 +142,26 @@ export function AdminPortal() {
 
   const customers = useMemo(() => {
     if (!state) return [];
+    const source = showDeleted ? deletedAccounts : state.customers.filter((item) => !item.deletedAt);
     const q = search.trim().toLowerCase();
-    return state.customers.filter((item) => {
+    return source.filter((item) => {
       if (q && !`${item.name} ${item.email} ${item.accountId}`.toLowerCase().includes(q)) return false;
-      if (roleFilter === "Homeowners" && item.role !== "homeowner") return false;
-      if (roleFilter === "Agents" && item.role !== "agent") return false;
-      if (roleFilter === "Lenders" && item.role !== "lender") return false;
-      if (statusFilter !== "All Statuses" && item.status !== statusFilter) return false;
+      if ((roleFilter === "Homeowner" || roleFilter === "Homeowners") && item.role !== "homeowner") return false;
+      if ((roleFilter === "Agent" || roleFilter === "Agents") && item.role !== "agent") return false;
+      if ((roleFilter === "Lender" || roleFilter === "Lenders") && item.role !== "lender") return false;
+      if (statusFilter !== "All Status" && statusFilter !== "All Statuses" && item.status !== statusFilter) return false;
+      if (!showDeleted && accountView === "setup" && item.status !== "Setting Up") return false;
+      if (!showDeleted && accountView === "stuck" && !isStuck(item)) return false;
+      if (!showDeleted && accountView === "attention" && item.status !== "Past Due" && item.status !== "Suspended") return false;
       if (inactiveOnly && !isInactive30(item.lastActive)) return false;
       if (trialEndingOnly && !(item.status === "Trial" && (item.trialDaysLeft ?? 99) <= 7)) return false;
       return true;
     });
-  }, [state, search, roleFilter, statusFilter, inactiveOnly, trialEndingOnly]);
-
-  const pageCount = Math.max(1, Math.ceil(customers.length / PAGE_SIZE));
-  const paged = customers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
-  useEffect(() => {
-    setPage(1);
-  }, [search, roleFilter, statusFilter, inactiveOnly, trialEndingOnly]);
+  }, [state, search, roleFilter, statusFilter, inactiveOnly, trialEndingOnly, accountView, showDeleted, deletedAccounts]);
 
   if (!state || !settingsDraft) return <p style={{ padding: 20, color: "#8C8478" }}>Loading admin portal…</p>;
 
-  const customer = state.customers.find((item) => item.id === customerId) ?? null;
+  const customer = [...state.customers, ...deletedAccounts].find((item) => item.id === customerId) ?? null;
   const ticket = state.tickets.find((item) => item.id === ticketId) ?? null;
   const openTickets = state.tickets.filter((item) => item.status !== "Resolved").length;
 
@@ -141,7 +172,7 @@ export function AdminPortal() {
   function log(action: string, user: string, details: string, category = "Admin Actions") {
     persist((current) => ({
       ...current,
-      activity: [{ id: `act-${Date.now()}`, at: "Just now", user, action, details, actor: "Alex Rivera (Admin)", category }, ...current.activity],
+      activity: [{ id: `act-${Date.now()}`, at: "Just now", user, action, details, actor: `${adminName} (Admin)`, category }, ...current.activity],
     }));
   }
 
@@ -151,7 +182,7 @@ export function AdminPortal() {
       customers: current.customers.map((item) => item.id === id ? {
         ...item,
         ...patch,
-        audit: [...actions.map((action) => ({ at: "Just now", actor: "Alex Rivera", action })), ...item.audit],
+        audit: [...actions.map((action) => ({ at: "Just now", actor: adminName, action })), ...item.audit],
       } : item),
       activity: [
         ...actions.map((action) => ({
@@ -160,7 +191,7 @@ export function AdminPortal() {
           user: current.customers.find((item) => item.id === id)?.name ?? id,
           action,
           details: action,
-          actor: "Alex Rivera (Admin)",
+          actor: `${adminName} (Admin)`,
           category: "Admin Actions",
         })),
         ...current.activity,
@@ -180,7 +211,7 @@ export function AdminPortal() {
       joined: item.joined,
       lastActive: item.lastActive,
     }))), "text/csv");
-    setToast("Customers CSV downloaded");
+    setToast("Accounts CSV downloaded");
   }
 
   function exportReferrals() {
@@ -228,11 +259,74 @@ export function AdminPortal() {
 
   function jumpToCustomers(status: string, extras?: { inactive?: boolean; trials?: boolean }) {
     setTab("customers");
-    setStatusFilter(status);
+    setStatusFilter(status === "All Statuses" ? "All Status" : status);
     setInactiveOnly(Boolean(extras?.inactive));
     setTrialEndingOnly(Boolean(extras?.trials));
     setRoleFilter("All Types");
     setSearch("");
+    setAccountView("all");
+    setShowDeleted(false);
+  }
+
+  async function restoreAccount(item: AdminCustomer) {
+    try {
+      if (canCallAdminApi()) {
+        await patchAdminAccount(item.id, { action: "restore" });
+        const live = await fetchAdminAccounts();
+        const deleted = await fetchAdminAccounts(true);
+        setDeletedAccounts(deleted.accounts);
+        setState((current) => current ? { ...current, customers: live.accounts } : current);
+      } else {
+        persist((current) => ({
+          ...current,
+          customers: current.customers.map((row) => row.id === item.id ? { ...row, deletedAt: null, status: "Active" } : row),
+        }));
+        setDeletedAccounts((current) => current.filter((row) => row.id !== item.id));
+      }
+      log("Account restored", item.name, item.accountId);
+      setToast("Account restored");
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Unable to restore account");
+    }
+  }
+
+  async function saveMyPassword() {
+    setPwError("");
+    if (!pwCurrent) { setPwError("Enter your current password."); return; }
+    if (pwNext.length < MIN_PASSWORD_LENGTH) { setPwError("Use at least 12 characters."); return; }
+    if (pwNext === pwCurrent) { setPwError("Choose a different password."); return; }
+    if (pwNext !== pwConfirm) { setPwError("Passwords don't match."); return; }
+    try {
+      if (canCallAdminApi()) await changeOwnPassword({ currentPassword: pwCurrent, newPassword: pwNext });
+      else if (!isDemoSession()) { setPwError("Sign in with a real account to change your password."); return; }
+      log("Password changed", adminName, "Changed own password");
+      setPwCurrent(""); setPwNext(""); setPwConfirm("");
+      setToast("Password updated. Other devices signed out.");
+    } catch (err) {
+      setPwError(err instanceof Error ? err.message : "Unable to update password.");
+    }
+  }
+
+  async function resetTeamPassword(user: AdminUser) {
+    try {
+      if (canCallAdminApi()) await patchAdminTeamUser(user.id, { action: "reset_password" });
+      log("Password reset", user.name, `Reset link sent to ${user.email}`);
+      setToast(`Reset link sent to ${user.email}`);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Unable to send reset link");
+    }
+  }
+
+  async function toggleTeamSuspend(user: AdminUser) {
+    const suspend = user.status !== "Revoked";
+    try {
+      if (canCallAdminApi()) await patchAdminTeamUser(user.id, { action: suspend ? "suspend" : "reactivate" });
+      persist((current) => ({ ...current, users: current.users.map((item) => item.id === user.id ? { ...item, status: suspend ? "Revoked" : "Active" } : item) }));
+      log(suspend ? "Admin suspended" : "Admin reactivated", user.name, user.email);
+      setToast(suspend ? "User suspended" : "User reactivated");
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Unable to update user");
+    }
   }
 
   function onPrimaryAction() {
@@ -270,7 +364,7 @@ export function AdminPortal() {
   });
 
   return (
-    <div className="admin-portal">
+    <div className="admin-portal m-portal" style={{ ["--m-accent" as string]: "#B4552F" }}>
       <aside className="admin-sidebar">
         <div className="admin-sidebar-logo">
           <div className="admin-sidebar-logo-row">
@@ -296,8 +390,8 @@ export function AdminPortal() {
           <div className="admin-sidebar-user">
             <div className="admin-ar-badge">AR</div>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 500, color: "#fff" }}>Alex Rivera</div>
-              <span className="role-badge-super">Super Admin</span>
+              <div style={{ fontSize: 13, fontWeight: 500, color: "#fff" }}>{adminName}</div>
+              <span className={isSuperAdmin ? "role-badge-super" : "role-badge-cs"}>{isSuperAdmin ? "Super Admin" : "CS Rep"}</span>
             </div>
           </div>
           <div className="admin-switch-portal">
@@ -335,77 +429,102 @@ export function AdminPortal() {
 
         <div className="admin-content">
           {tab === "customers" ? (
-            <div className="admin-tab-view active">
+            <div className="admin-tab-view active" id="admin-tab-customers">
+              <div className="aa-stats">
+                {([
+                  ["all", "All accounts", state.customers.filter((item) => !item.deletedAt).length],
+                  ["setup", "Setting up", state.customers.filter((item) => !item.deletedAt && item.status === "Setting Up").length],
+                  ["stuck", "Stuck 3+ days", state.customers.filter((item) => !item.deletedAt && isStuck(item)).length],
+                  ["attention", "Past due or suspended", state.customers.filter((item) => !item.deletedAt && (item.status === "Past Due" || item.status === "Suspended")).length],
+                ] as const).map(([id, label, count]) => (
+                  <button key={id} type="button" className={`aa-stat ${accountView === id && !showDeleted ? "on" : ""}`} aria-pressed={accountView === id && !showDeleted} onClick={() => { setAccountView(id); setShowDeleted(false); }}>
+                    <span>{label}</span>
+                    <b>{count}</b>
+                  </button>
+                ))}
+              </div>
               <div className="admin-filter-row">
-                <input className="admin-search" placeholder="Search by name, email, account ID..." value={search} onChange={(event) => setSearch(event.target.value)} />
-                <select className="admin-select" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
+                <input className="aa-filter admin-search" aria-label="Search accounts" placeholder="Search by name, email, account ID..." value={search} onChange={(event) => setSearch(event.target.value)} />
+                <select className="aa-filter admin-select" aria-label="Account type" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
                   <option>All Types</option>
-                  <option>Homeowners</option>
-                  <option>Agents</option>
-                  <option>Lenders</option>
+                  <option>Homeowner</option>
+                  <option>Agent</option>
+                  <option>Lender</option>
                 </select>
-                <select className="admin-select" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setInactiveOnly(false); setTrialEndingOnly(false); }}>
-                  <option>All Statuses</option>
+                <select className="aa-filter admin-select" aria-label="Account status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setInactiveOnly(false); setTrialEndingOnly(false); }}>
+                  <option>All Status</option>
+                  <option>Setting Up</option>
                   <option>Active</option>
                   <option>Covered</option>
-                  <option>Setting Up</option>
                   <option>Trial</option>
                   <option>Past Due</option>
-                  <option>Cancelled</option>
                   <option>Suspended</option>
+                  <option>Cancelled</option>
                 </select>
                 <button type="button" className="admin-dark-btn" onClick={exportCustomers}>↓ Download CSV</button>
+                <button type="button" className={`aa-btn ${showDeleted ? "pri" : ""}`} onClick={() => {
+                  const next = !showDeleted;
+                  setShowDeleted(next);
+                  if (next && canCallAdminApi()) {
+                    void fetchAdminAccounts(true).then((result) => setDeletedAccounts(result.accounts)).catch(() => setDeletedAccounts([]));
+                  } else if (next) {
+                    setDeletedAccounts(state.customers.filter((item) => item.deletedAt));
+                  }
+                }}>Deleted (30-day restore)</button>
               </div>
-              <div className="admin-count">
-                Showing {customers.length} of {state.customers.length} accounts
-                {inactiveOnly ? " · Inactive 30+ days" : ""}
-                {trialEndingOnly ? " · Trials ending in 7 days" : ""}
+              <div className="admin-count" id="aa-count">
+                Showing {customers.length} of {showDeleted ? deletedAccounts.length : state.customers.filter((item) => !item.deletedAt).length} accounts
               </div>
-              <div className="admin-card" style={{ overflowX: "auto" }}>
+              <div className="admin-card">
                 <table className="client-table">
                   <thead>
                     <tr>
-                      <th style={{ width: 32 }}><input type="checkbox" checked={paged.length > 0 && paged.every((item) => selected.includes(item.id))} onChange={(event) => setSelected(event.target.checked ? paged.map((item) => item.id) : [])} /></th>
-                      <th>Account ID</th>
-                      <th>Customer</th>
+                      <th>Account</th>
                       <th>Type</th>
                       <th>Plan</th>
                       <th>Status</th>
-                      <th>Referrer</th>
-                      <th>Joined</th>
+                      <th>Setup</th>
                       <th>Last Active</th>
                       <th></th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {paged.map((item) => (
-                      <tr key={item.id} onClick={() => setCustomerId(item.id)}>
-                        <td onClick={(event) => event.stopPropagation()}><input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /></td>
-                        <td style={{ fontSize: 11, color: "#8C8478", fontWeight: 600 }}>{item.accountId}</td>
-                        <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <Avatar name={item.name} color={avatarColor(item.name)} />
-                            <div className="client-name">{item.name}</div>
-                          </div>
-                        </td>
-                        <td><TypePill role={item.role} /></td>
-                        <td style={{ fontSize: 12, color: "#22303E" }}>{item.plan}</td>
-                        <td><StatusPill status={item.status} /></td>
-                        <td style={{ fontSize: 12, color: "#8C8478" }}>{item.referrer}</td>
-                        <td style={{ fontSize: 12, color: "#8C8478" }}>{item.joined}</td>
-                        <td style={{ fontSize: 12, color: item.lastActive.includes("days ago") && Number.parseInt(item.lastActive, 10) >= 30 ? "#993C1D" : "#8C8478" }}>{item.lastActive}</td>
-                        <td><button type="button" className="admin-card-action" onClick={(event) => { event.stopPropagation(); setCustomerId(item.id); }}>View</button></td>
-                      </tr>
-                    ))}
+                  <tbody id="aa-rows">
+                    {customers.length ? customers.map((item) => {
+                      const done = completedSetupCount(item);
+                      const next = done < 5 ? item.setupSteps[done]?.label : "";
+                      return (
+                        <tr key={item.id} onClick={() => setCustomerId(item.id)}>
+                          <td className="m-title" data-label="Account">
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                              <Avatar name={item.name} color={avatarColor(item.name)} size={32} />
+                              <div>
+                                <div className="client-name">{item.name}</div>
+                                <div className="aa-sub">{item.email} · {item.accountId}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="m-type" data-label="Type"><TypePill role={item.role} /></td>
+                          <td className="aa-hide" data-label="Plan" style={{ fontSize: 12, color: "#22303E" }}>{item.plan}</td>
+                          <td data-label="Status"><StatusPill status={item.status} /></td>
+                          <td className="aa-setup" data-label="Setup">
+                            <div className={`aa-bar ${done === 5 ? "done" : ""}`}><i style={{ width: `${done * 20}%` }} /></div>
+                            <div className={`aa-sub ${isStuck(item) ? "aa-stuck" : ""}`}>{done === 5 ? "Complete" : `${done} of 5 · ${isStuck(item) ? `Stuck ${item.stalledDays} days` : `Next: ${next}`}`}</div>
+                          </td>
+                          <td className="aa-hide" data-label="Last Active" style={{ fontSize: 12, color: "#6F685E" }}>{item.lastActive}</td>
+                          <td className="m-act aa-hide">
+                            {showDeleted ? (
+                              <button type="button" className="aa-btn warn" onClick={(event) => { event.stopPropagation(); void restoreAccount(item); }}>Restore</button>
+                            ) : (
+                              <button type="button" className="admin-card-action" onClick={(event) => { event.stopPropagation(); setCustomerId(item.id); }}>View</button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    }) : (
+                      <tr><td colSpan={7} style={{ textAlign: "center", padding: 36, color: "#6F685E", fontSize: 13 }}>No accounts match.</td></tr>
+                    )}
                   </tbody>
                 </table>
-                <div className="admin-pagination">
-                  <span>Page {page} of {pageCount}</span>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>← Prev</button>
-                    <button type="button" disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>Next →</button>
-                  </div>
-                </div>
               </div>
             </div>
           ) : null}
@@ -575,7 +694,7 @@ export function AdminPortal() {
                 <table className="client-table">
                   <thead><tr><th>Date</th><th>Customer</th><th>Type</th><th>Plan</th><th>Amount</th><th>Status</th><th>Stripe ID</th><th></th></tr></thead>
                   <tbody>
-                    {state.invoices.map((item) => (
+                    {state.invoices.filter((item) => !billingSearch || item.customer.toLowerCase().includes(billingSearch.toLowerCase())).map((item) => (
                       <tr key={item.id}>
                         <td style={{ fontSize: 12, color: "#8C8478" }}>{item.date}</td>
                         <td className="client-name">{item.customer}</td>
@@ -668,6 +787,16 @@ export function AdminPortal() {
                 </div>
               </div>
               <div className="admin-card">
+                <div className="admin-card-header"><span className="admin-card-title">Change my password</span></div>
+                <div style={{ padding: 20 }}>
+                  <label className="admin-settings-label">Current password<input className="admin-settings-input" type="password" autoComplete="current-password" value={pwCurrent} onChange={(event) => setPwCurrent(event.target.value)} /></label>
+                  <label className="admin-settings-label">New password (12+ characters)<input className="admin-settings-input" type="password" autoComplete="new-password" value={pwNext} onChange={(event) => setPwNext(event.target.value)} /></label>
+                  <label className="admin-settings-label">Confirm new password<input className="admin-settings-input" type="password" autoComplete="new-password" value={pwConfirm} onChange={(event) => setPwConfirm(event.target.value)} /></label>
+                  {pwError ? <div className="aa-err" role="alert">{pwError}</div> : null}
+                  <button type="button" className="admin-topbar-btn" onClick={() => void saveMyPassword()}>Update password</button>
+                </div>
+              </div>
+              <div className="admin-card">
                 <div className="admin-card-header"><span className="admin-card-title">Admin account</span></div>
                 <div style={{ padding: 20 }}>
                   <label className="admin-settings-label">Email<input className="adp-input" type="email" value={settingsDraft.adminEmail} onChange={(event) => setSettingsDraft({ ...settingsDraft, adminEmail: event.target.value })} /></label>
@@ -692,21 +821,29 @@ export function AdminPortal() {
               <div className="admin-card" style={{ overflowX: "auto" }}>
                 <div className="admin-card-header"><span className="admin-card-title">Admin team</span><button type="button" className="admin-card-action" onClick={() => setAddUserOpen(true)}>+ Add user</button></div>
                 <table className="client-table">
-                  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last Login</th><th>Created</th><th></th></tr></thead>
-                  <tbody>
+                  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last Login</th><th></th></tr></thead>
+                  <tbody id="aa-team">
                     {state.users.map((user) => (
                       <tr key={user.id}>
-                        <td>
+                        <td className="m-title" data-label="Name">
                           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                             <Avatar name={user.name} color={avatarColor(user.name)} />
                             <div className="client-name">{user.name}</div>
                           </div>
                         </td>
-                        <td style={{ fontSize: 12, color: "#8C8478" }}>{user.email}</td>
-                        <td><span className={user.role === "Super Admin" ? "role-badge-super" : "role-badge-cs"}>{user.role}</span></td>
-                        <td style={{ fontSize: 12, color: "#8C8478" }}>{user.lastLogin}</td>
-                        <td style={{ fontSize: 12, color: "#8C8478" }}>{user.created}</td>
-                        <td><button type="button" className="admin-card-action" onClick={() => setEditUser(user)}>Edit</button></td>
+                        <td data-label="Email" style={{ fontSize: 12, color: "#8C8478" }}>{user.email}</td>
+                        <td data-label="Role"><span className={user.role === "Super Admin" ? "role-badge-super" : "role-badge-cs"}>{user.role}</span></td>
+                        <td data-label="Status"><StatusPill status={user.status === "Revoked" ? "Suspended" : user.status} /></td>
+                        <td data-label="Last Login" style={{ fontSize: 12, color: "#8C8478" }}>{user.lastLogin}</td>
+                        <td className="m-act">
+                          <div className="aa-btns">
+                            <button type="button" className="aa-btn" onClick={() => setEditUser(user)}>Edit</button>
+                            <button type="button" className="aa-btn" onClick={() => void resetTeamPassword(user)}>Reset password</button>
+                            {user.name === adminName ? null : (
+                              <button type="button" className="aa-btn warn" onClick={() => void toggleTeamSuspend(user)}>{user.status === "Revoked" ? "Reactivate" : "Suspend"}</button>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -750,25 +887,81 @@ export function AdminPortal() {
         <CustomerDrawer
           customer={customer}
           tickets={state.tickets}
+          history={state.activity.filter((item) => item.user === customer.name || item.details.includes(customer.accountId)).map((item) => ({ at: item.at, actor: item.actor, action: item.action }))}
+          isSuperAdmin={isSuperAdmin}
           onClose={() => setCustomerId(null)}
           onSave={(patch, changes) => {
             if (!changes.length) {
               setToast("No changes to save");
               return;
             }
-            patchCustomer(customer.id, patch, changes);
-            setToast("Changes saved");
+            void (async () => {
+              try {
+                if (canCallAdminApi()) {
+                  await patchAdminAccount(customer.id, { name: patch.name, email: patch.email, phone: patch.phone, plan: patch.plan, status: patch.status, referrer: patch.referrer });
+                  const live = await fetchAdminAccounts();
+                  setState((current) => current ? { ...current, customers: live.accounts } : current);
+                } else {
+                  patchCustomer(customer.id, patch, changes);
+                }
+                setToast("Changes saved");
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "Unable to save changes");
+              }
+            })();
           }}
-          onAction={(action, patch) => {
-            patchCustomer(customer.id, patch ?? {}, [action]);
-            setToast(action);
+          onAction={async (action, patch, extra) => {
+            try {
+              if (canCallAdminApi()) {
+                if (action === "Invite resent") await runAdminAccountAction(customer.id, { action: "resend_invite" });
+                else if (action === "Password reset link sent") await runAdminAccountAction(customer.id, { action: "send_reset_link" });
+                else if (action === "Temporary password") {
+                  const result = await runAdminAccountAction(customer.id, { action: "set_temp_password", reason: extra?.reason });
+                  const live = await fetchAdminAccounts();
+                  setState((current) => current ? { ...current, customers: live.accounts } : current);
+                  setToast("Temporary password set");
+                  return result.temporaryPassword as string;
+                } else if (action === "Signed out all devices") await runAdminAccountAction(customer.id, { action: "sign_out_all" });
+                else if (action === "2FA reset") await runAdminAccountAction(customer.id, { action: "reset_2fa", verification_method: extra?.verification_method });
+                else if (action === "Account suspended") await patchAdminAccount(customer.id, { action: "suspend" });
+                else if (action === "Account reactivated") await patchAdminAccount(customer.id, { action: "reactivate" });
+                const live = await fetchAdminAccounts();
+                const audit = await fetchAdminAuditLog();
+                setState((current) => current ? { ...current, customers: live.accounts, activity: audit.length ? audit : current.activity } : current);
+              } else {
+                if (action === "Temporary password") {
+                  const generated = generateTempPassword();
+                  patchCustomer(customer.id, { ...(patch ?? {}), passwordSet: true, signedInDevices: 0 }, [`Temporary password set. Reason: ${extra?.reason ?? ""}`]);
+                  setToast("Temporary password set");
+                  return generated;
+                }
+                patchCustomer(customer.id, patch ?? {}, [extra?.reason ? `${action}. Reason: ${extra.reason}` : extra?.verification_method ? `${action}. Verified by: ${extra.verification_method}` : action]);
+              }
+              setToast(action);
+            } catch (err) {
+              setToast(err instanceof Error ? err.message : "Unable to complete that action");
+            }
           }}
           onOpenTicket={(id) => { setCustomerId(null); setTab("support"); setTicketId(id); }}
+          onViewBilling={() => { setCustomerId(null); setTab("billing"); setBillingSearch(customer.name); }}
+          onRestore={() => void restoreAccount(customer)}
           onDelete={() => {
-            persist((current) => ({ ...current, customers: current.customers.filter((item) => item.id !== customer.id) }));
-            log("Account deleted", customer.name, customer.accountId);
-            setCustomerId(null);
-            setToast("Account deleted");
+            void (async () => {
+              try {
+                if (canCallAdminApi()) {
+                  await deleteAdminAccount(customer.id);
+                  const live = await fetchAdminAccounts();
+                  setState((current) => current ? { ...current, customers: live.accounts } : current);
+                } else {
+                  persist((current) => ({ ...current, customers: current.customers.map((item) => item.id === customer.id ? { ...item, deletedAt: new Date().toISOString(), status: "Cancelled" } : item) }));
+                }
+                log("Account deleted", customer.name, "Account deleted, restorable for 30 days");
+                setCustomerId(null);
+                setToast("Account deleted");
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "Unable to delete account");
+              }
+            })();
           }}
         />
       ) : null}
@@ -817,33 +1010,46 @@ export function AdminPortal() {
         <AddCustomerModal
           onClose={() => setAddCustomerOpen(false)}
           onSave={(draft) => {
-            const created: AdminCustomer = {
-              id: `cust-${Date.now()}`,
-              accountId: nextAccountId(draft.role, state.customers),
-              name: draft.name,
-              email: draft.email,
-              phone: draft.phone,
-              role: draft.role,
-              plan: draft.plan,
-              status: "Setting Up",
-              propertiesOrClients: 0,
-              referrer: draft.referrer,
-              joined: "Just now",
-              lastActive: "Never",
-              connectedAgent: "None",
-              connectedLender: "None",
-              passwordSet: false,
-              twoFactorEnabled: false,
-              signedInDevices: 0,
-              setupSteps: defaultSetupSteps(draft.role, 1),
-              stalledDays: 0,
-              source: "seed",
-              audit: [{ at: "Just now", actor: "Alex Rivera", action: "Account created" }],
-            };
-            persist((current) => ({ ...current, customers: [created, ...current.customers] }));
-            log("Customer added", created.name, created.accountId, "Account Changes");
-            setAddCustomerOpen(false);
-            setToast("Customer added");
+            void (async () => {
+              try {
+                if (canCallAdminApi()) {
+                  await createAdminAccount({ name: draft.name, email: draft.email, role: draft.role, phone: draft.phone });
+                  const live = await fetchAdminAccounts();
+                  const audit = await fetchAdminAuditLog();
+                  setState((current) => current ? { ...current, customers: live.accounts, activity: audit.length ? audit : current.activity } : current);
+                } else {
+                  const created: AdminCustomer = {
+                    id: `cust-${Date.now()}`,
+                    accountId: nextAccountId(draft.role, state.customers),
+                    name: draft.name,
+                    email: draft.email,
+                    phone: draft.phone,
+                    role: draft.role,
+                    plan: draft.plan,
+                    status: "Setting Up",
+                    propertiesOrClients: 0,
+                    referrer: draft.referrer,
+                    joined: "Just now",
+                    lastActive: "Never",
+                    connectedAgent: draft.role === "homeowner" ? "Rylar Masco" : "None",
+                    connectedLender: "None",
+                    passwordSet: false,
+                    twoFactorEnabled: false,
+                    signedInDevices: 0,
+                    setupSteps: defaultSetupSteps(draft.role, 1),
+                    stalledDays: 0,
+                    source: "seed",
+                    audit: [{ at: "Just now", actor: adminName, action: "Account created" }],
+                  };
+                  persist((current) => ({ ...current, customers: [created, ...current.customers] }));
+                  log("Account created", created.name, `${created.accountId} invite sent`, "Account Changes");
+                }
+                setAddCustomerOpen(false);
+                setToast(`Invite sent to ${draft.email}`);
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "Unable to add account");
+              }
+            })();
           }}
         />
       ) : null}
@@ -884,17 +1090,26 @@ export function AdminPortal() {
           user={editUser}
           onClose={() => { setAddUserOpen(false); setEditUser(null); }}
           onSave={(draft) => {
-            if (editUser) {
-              persist((current) => ({ ...current, users: current.users.map((item) => item.id === editUser.id ? { ...item, ...draft } : item) }));
-              log("Admin user updated", draft.name, draft.email);
-              setToast("User updated");
-            } else {
-              persist((current) => ({ ...current, users: [{ id: `u-${Date.now()}`, ...draft, status: "Active", lastLogin: "—", created: "Today" }, ...current.users] }));
-              log("Admin user added", draft.name, draft.email);
-              setToast("User added");
-            }
-            setAddUserOpen(false);
-            setEditUser(null);
+            void (async () => {
+              try {
+                if (canCallAdminApi()) {
+                  if (editUser) await patchAdminTeamUser(editUser.id, draft);
+                  else await createAdminTeamUser(draft);
+                  const team = await fetchAdminTeam();
+                  setState((current) => current ? { ...current, users: team.team.length ? team.team : current.users } : current);
+                } else if (editUser) {
+                  persist((current) => ({ ...current, users: current.users.map((item) => item.id === editUser.id ? { ...item, ...draft } : item) }));
+                } else {
+                  persist((current) => ({ ...current, users: [{ id: `u-${Date.now()}`, ...draft, status: "Active", lastLogin: "—", created: "Today" }, ...current.users] }));
+                }
+                log(editUser ? "Admin edited" : "Admin added", draft.name, draft.email);
+                setToast(editUser ? "User updated" : `Invite sent to ${draft.email}`);
+                setAddUserOpen(false);
+                setEditUser(null);
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "Unable to save user");
+              }
+            })();
           }}
         />
       ) : null}
@@ -920,6 +1135,16 @@ export function AdminPortal() {
         />
       ) : null}
 
+      <PortalMobileNav
+        accent="#B4552F"
+        tab={tab}
+        main={["customers", "dashboard", "support", "users"]}
+        items={(Object.keys(TAB_TITLES) as Tab[]).map((id) => ({ id, label: TAB_TITLES[id], badge: id === "support" ? openTickets : undefined }))}
+        who={adminName}
+        sub={isSuperAdmin ? "Super Admin" : "CS Rep"}
+        onTab={(id) => setTab(id as Tab)}
+        onSignOut={async () => { await signOutEverywhere(); router.push("/login"); }}
+      />
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
@@ -943,25 +1168,19 @@ function AddCustomerModal({ onClose, onSave }: { onClose: () => void; onSave: (d
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<AdminRole>("homeowner");
   const [plan, setPlan] = useState(PLAN_OPTIONS.homeowner[0]);
-  const [referrer, setReferrer] = useState("Unattributed");
   return (
-    <ModalShell title="Add customer" onClose={onClose}>
-      <form onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ name, email, phone, role, plan, referrer }); }}>
-        <input className="adp-input" style={{ marginBottom: 8 }} placeholder="Full name" value={name} onChange={(event) => setName(event.target.value)} required />
-        <input className="adp-input" style={{ marginBottom: 8 }} type="email" placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-        <input className="adp-input" style={{ marginBottom: 8 }} placeholder="Phone" value={phone} onChange={(event) => setPhone(event.target.value)} />
+    <ModalShell title="Add account" onClose={onClose}>
+      <p style={{ fontSize: 13, color: "#3D4B5C", marginBottom: 12 }}>They&apos;ll get an email invite to verify their address and create a password.</p>
+      <form onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ name, email, phone, role, plan, referrer: "Unattributed" }); }}>
         <select className="adp-select" style={{ marginBottom: 8 }} value={role} onChange={(event) => { const next = event.target.value as AdminRole; setRole(next); setPlan(PLAN_OPTIONS[next][0]); }}>
           <option value="homeowner">Homeowner</option>
           <option value="agent">Agent</option>
           <option value="lender">Lender</option>
         </select>
-        <select className="adp-select" style={{ marginBottom: 8 }} value={plan} onChange={(event) => setPlan(event.target.value)}>
-          {PLAN_OPTIONS[role].map((option) => <option key={option}>{option}</option>)}
-        </select>
-        <select className="adp-select" style={{ marginBottom: 12 }} value={referrer} onChange={(event) => setReferrer(event.target.value)}>
-          {REFERRER_OPTIONS.map((option) => <option key={option}>{option}</option>)}
-        </select>
-        <button type="submit" className="admin-topbar-btn" style={{ width: "100%" }}>Create account</button>
+        <input className="adp-input" style={{ marginBottom: 8 }} placeholder="Full name" value={name} onChange={(event) => setName(event.target.value)} required />
+        <input className="adp-input" style={{ marginBottom: 8 }} type="email" placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+        <input className="adp-input" style={{ marginBottom: 12 }} placeholder="Phone (optional)" value={phone} onChange={(event) => setPhone(event.target.value)} />
+        <button type="submit" className="admin-topbar-btn" style={{ width: "100%" }}>Send invite</button>
       </form>
     </ModalShell>
   );

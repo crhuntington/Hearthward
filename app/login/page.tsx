@@ -34,6 +34,10 @@ export default function LoginPage() {
     setBusy(true);
     try {
       const session = await signInWithPassword(email, password);
+      if (session.profile?.must_change_password) {
+        router.push("/create-password");
+        return;
+      }
       router.push(destinationForProfile(session.profile));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");

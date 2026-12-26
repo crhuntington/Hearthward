@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { MessagesBackButton, PortalMobileNav } from "@/components/portal/MobileNav";
 import { ConfirmModal, PortalSwitch, Toast, tagClass } from "@/components/portal/shared";
 import { loadLenderBundle, signOutEverywhere, updateProfile } from "@/lib/data";
 import { initials, money } from "@/lib/money";
@@ -40,6 +41,7 @@ export function LenderPortal() {
   const [inquiryId, setInquiryId] = useState<string | null>(null);
   const [inqFilter, setInqFilter] = useState<"all" | "new" | "replied" | "archived">("all");
   const [threadId, setThreadId] = useState<string | null>(null);
+  const [threadOpen, setThreadOpen] = useState(false);
   const [msgSearch, setMsgSearch] = useState("");
   const [reply, setReply] = useState("");
   const [inqReply, setInqReply] = useState("");
@@ -138,7 +140,7 @@ export function LenderPortal() {
   }
 
   return (
-    <div className="lender-portal">
+    <div className="lender-portal m-portal" style={{ ["--m-accent" as string]: "#185FA5" }}>
       <aside className="lender-sidebar">
         <div className="lender-sidebar-logo">
           <div className="lender-sidebar-logo-row">
@@ -304,16 +306,16 @@ export function LenderPortal() {
 
           {tab === "messages" ? (
             <div className="lender-tab-view active">
-              <div className="lender-card lender-msg-grid" style={{ display: "grid", gridTemplateColumns: "minmax(200px, 280px) 1fr", minHeight: 480 }}>
+              <div className={`lender-card lender-msg-grid m-split ${threadOpen ? "m-open" : ""}`} style={{ display: "grid", gridTemplateColumns: "minmax(200px, 280px) 1fr", minHeight: 480 }}>
                 <div>
                   <div style={{ padding: 12 }}><input className="lender-search-input" style={{ paddingLeft: 12 }} placeholder="Search conversations..." value={msgSearch} onChange={(e) => setMsgSearch(e.target.value)} /></div>
                   {messages.filter((item) => item.name.toLowerCase().includes(msgSearch.toLowerCase())).map((item) => (
-                    <button key={item.id} type="button" className="inq-item" onClick={() => setThreadId(item.id)} style={{ width: "100%", border: "none", background: thread?.id === item.id ? "#F0F6FF" : "transparent", textAlign: "left" }}>
+                    <button key={item.id} type="button" className="inq-item" onClick={() => { setThreadId(item.id); setThreadOpen(true); }} style={{ width: "100%", border: "none", background: thread?.id === item.id ? "#F0F6FF" : "transparent", textAlign: "left" }}>
                       <div><div style={{ fontWeight: 600 }}>{item.name}</div><div className="msg-preview">{item.preview}</div><div style={{ fontSize: 10, color: "#8C8478" }}>{item.messages.at(-1)?.at}</div></div>
                     </button>
                   ))}
                 </div>
-                <MessagePane thread={thread} reply={reply} setReply={setReply} onSend={() => {
+                <MessagePane thread={thread} reply={reply} setReply={setReply} onBack={() => setThreadOpen(false)} onSend={() => {
                   if (!thread || !reply.trim()) return;
                   persist((state) => ({ ...state, messages: state.messages.map((item) => item.id === thread.id ? { ...item, unread: false, preview: reply.trim(), messages: [...item.messages, { from: "me", body: reply.trim(), at: "Just now" }] } : item) }));
                   setReply("");
@@ -431,15 +433,30 @@ export function LenderPortal() {
       <ConfirmModal open={Boolean(removeId)} title="Remove from portfolio?" body="This client will be removed from your lender portfolio." confirmLabel="Remove" onCancel={() => setRemoveId(null)} onConfirm={() => { persist((state) => ({ ...state, clients: state.clients.filter((item) => item.owner?.id !== removeId) })); setRemoveId(null); setClientId(null); setToast("Client removed"); }} />
       {bulkMsg ? <Prompt title={bulkMsg === "email" ? "Email template" : "In-app message"} onClose={() => setBulkMsg(null)} onSubmit={(text) => { persist((state) => ({ ...state, messages: [{ id: `b-${Date.now()}`, name: `${selected.length} clients`, initials: "BC", preview: text, type: "general", unread: false, messages: [{ from: "me", body: text, at: "Just now" }] }, ...state.messages] })); setBulkMsg(null); setToast("Message sent"); }} /> : null}
       {bulkTag ? <Prompt title="Assign tag" onClose={() => setBulkTag(false)} onSubmit={(tag) => { persist((state) => ({ ...state, clients: state.clients.map((item) => selected.includes(item.owner?.id ?? "") ? { ...item, tags: Array.from(new Set([...(item.tags ?? []), tag])) } : item) })); setBulkTag(false); setToast("Tag assigned"); }} /> : null}
+      <PortalMobileNav
+        accent="#185FA5"
+        tab={tab}
+        main={["dashboard", "clients", "inquiries", "messages"]}
+        items={(Object.keys(titles) as Tab[]).map((id) => ({
+          id,
+          label: titles[id],
+          badge: id === "inquiries" ? unreadInq : undefined,
+        }))}
+        who={bundle.profile.full_name || "Lender"}
+        sub={bundle.profile.company || "Lender Portal"}
+        onTab={(id) => { setTab(id as Tab); setThreadOpen(false); }}
+        onSignOut={async () => { await signOutEverywhere(); router.push("/login"); }}
+      />
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
 }
 
-function MessagePane({ thread, reply, setReply, onSend }: { thread?: MessageThread; reply: string; setReply: (value: string) => void; onSend: () => void }) {
+function MessagePane({ thread, reply, setReply, onSend, onBack }: { thread?: MessageThread; reply: string; setReply: (value: string) => void; onSend: () => void; onBack?: () => void }) {
   if (!thread) return <div style={{ padding: 20 }}>Select a conversation</div>;
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
+      {onBack ? <MessagesBackButton onBack={onBack} /> : null}
       <div style={{ padding: 16, borderBottom: ".5px solid rgba(0,0,0,.07)", fontWeight: 600 }}>{thread.name}</div>
       <div className="msg-thread" style={{ flex: 1 }}>
         {thread.messages.map((message, index) => (

@@ -42,6 +42,12 @@ export type Profile = {
   setup_step?: number | null;
   setup_updated_at?: string | null;
   must_change_password?: boolean | null;
+  office_address?: string | null;
+  plan?: string | null;
+  status?: string | null;
+  deleted_at?: string | null;
+  referrer?: string | null;
+  account_code?: string | null;
 };
 
 export type Home = {

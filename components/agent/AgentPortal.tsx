@@ -1,8 +1,10 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { QrBlock } from "@/components/QrBlock";
+import { MessagesBackButton, PortalMobileNav } from "@/components/portal/MobileNav";
 import { ConfirmModal, PortalSwitch, Toast, healthColor, healthLabel, tagClass } from "@/components/portal/shared";
 import { inviteUrl } from "@/lib/app-url";
 import { createAgentInvite, loadAgentBundle, signOutEverywhere, updateProfile } from "@/lib/data";
@@ -31,6 +33,7 @@ export function AgentPortal() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [threadId, setThreadId] = useState<string | null>(null);
+  const [threadOpen, setThreadOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,8 +123,8 @@ export function AgentPortal() {
     subscription: "Subscription",
   };
   const ctas: Record<Tab, string> = {
-    dashboard: "+ Invite Client",
-    clients: "+ Invite Client",
+    dashboard: "+ Add Client",
+    clients: "+ Add Client",
     messages: "+ Compose",
     broadcast: "+ New Broadcast",
     partners: "+ Add Partner",
@@ -169,7 +172,7 @@ export function AgentPortal() {
   });
 
   return (
-    <div className="agent-portal">
+    <div className="agent-portal m-portal" style={{ ["--m-accent" as string]: "#B4552F" }}>
       <aside className="agent-sidebar">
         <div className="agent-sidebar-logo">
           <div className="agent-sidebar-logo-row">
@@ -374,13 +377,13 @@ export function AgentPortal() {
                   <button key={id} type="button" className={`client-filter-btn ${msgFilter === id ? "active" : ""}`} onClick={() => setMsgFilter(id)}>{label}</button>
                 ))}
               </div>
-              <div className="agent-card agent-msg-grid" style={{ display: "grid", gridTemplateColumns: "minmax(220px, 320px) 1fr", minHeight: 520 }}>
+              <div className={`agent-card agent-msg-grid m-split ${threadOpen ? "m-open" : ""}`} style={{ display: "grid", gridTemplateColumns: "minmax(220px, 320px) 1fr", minHeight: 520 }}>
                 <div style={{ borderRight: ".5px solid rgba(0,0,0,.07)" }}>
                   <div style={{ padding: 10 }}>
                     <input className="login-input" placeholder="Search messages..." value={msgSearch} onChange={(e) => setMsgSearch(e.target.value)} />
                   </div>
                   {visibleMessages.map((item) => (
-                    <button key={item.id} type="button" className={`msg-item ${item.unread ? "unread" : ""}`} onClick={() => { setThreadId(item.id); persist((state) => ({ ...state, messages: state.messages.map((msg) => msg.id === item.id ? { ...msg, unread: false } : msg) })); }} style={{ width: "100%", border: "none", background: thread?.id === item.id ? "#FFF9F7" : "transparent", textAlign: "left" }}>
+                    <button key={item.id} type="button" className={`msg-item agent-msg-row ${item.unread ? "unread" : ""}`} onClick={() => { setThreadId(item.id); setThreadOpen(true); persist((state) => ({ ...state, messages: state.messages.map((msg) => msg.id === item.id ? { ...msg, unread: false } : msg) })); }} style={{ width: "100%", border: "none", background: thread?.id === item.id ? "#FFF9F7" : "transparent", textAlign: "left" }}>
                       <div className="msg-av">{item.initials}</div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="msg-subject">{item.name}</div>
@@ -394,6 +397,7 @@ export function AgentPortal() {
                   thread={thread}
                   reply={reply}
                   setReply={setReply}
+                  onBack={() => setThreadOpen(false)}
                   onViewProfile={() => thread?.clientId && setDetailId(thread.clientId)}
                   onSend={() => {
                     if (!thread || !reply.trim()) return;
@@ -593,7 +597,7 @@ export function AgentPortal() {
         </div>
       ) : null}
 
-      {inviteOpen ? <InviteModal onClose={() => setInviteOpen(false)} onToast={setToast} onCreated={async () => { await reload(); }} /> : null}
+      {inviteOpen && typeof document !== "undefined" ? createPortal(<InviteModal onClose={() => setInviteOpen(false)} onToast={setToast} onCreated={async () => { await reload(); }} />, document.body) : null}
       {partnerEdit ? <PartnerModal partner={partnerEdit} onClose={() => setPartnerEdit(null)} onSave={(partner) => { persist((state) => ({ ...state, partners: partner.id ? state.partners.map((item) => item.id === partner.id ? partner : item) : [{ ...partner, id: `p-${Date.now()}` }, ...state.partners] })); setPartnerEdit(null); setToast("Partner saved"); }} /> : null}
       {templateOpen ? <TemplateModal partners={partners} onClose={() => setTemplateOpen(false)} onSave={(tpl) => { persist((state) => ({ ...state, templates: [tpl, ...state.templates] })); setTemplateOpen(false); setToast("Template saved"); }} /> : null}
       {billingOpen ? <BillingModal invoices={extras.invoices} onClose={() => setBillingOpen(false)} /> : null}
@@ -602,6 +606,20 @@ export function AgentPortal() {
       {bulkMsg ? <PromptModal title="Send message" placeholder="Write a message to selected clients" onClose={() => setBulkMsg(false)} onSubmit={(text) => { persist((state) => ({ ...state, messages: [{ id: `bulk-${Date.now()}`, name: `${selected.length} clients`, initials: "BC", preview: text, type: "general", unread: false, replied: true, messages: [{ from: "me", body: text, at: "Just now" }] }, ...state.messages] })); setBulkMsg(false); setToast("Message sent"); }} /> : null}
       {bulkContractor ? <PromptModal title="Assign contractor" placeholder="Contractor name" onClose={() => setBulkContractor(false)} onSubmit={(name) => { persist((state) => ({ ...state, clients: state.clients.map((client) => selected.includes(client.owner?.id ?? "") ? { ...client, assignedContractors: Array.from(new Set([...(client.assignedContractors ?? []), name])) } : client) })); setBulkContractor(false); setToast("Contractor assigned"); }} /> : null}
       <ConfirmModal open={Boolean(removeId)} title="Remove client?" body="This removes the client from your portal list." confirmLabel="Remove" onCancel={() => setRemoveId(null)} onConfirm={() => { persist((state) => ({ ...state, clients: state.clients.filter((client) => client.owner?.id !== removeId) })); setRemoveId(null); setDetailId(null); setToast("Client removed"); }} />
+      <PortalMobileNav
+        accent="#B4552F"
+        tab={tab}
+        main={["dashboard", "clients", "messages"]}
+        items={(Object.keys(titles) as Tab[]).map((id) => ({
+          id,
+          label: titles[id],
+          badge: id === "clients" ? clients.length : id === "messages" ? messages.filter((item) => item.unread).length : undefined,
+        }))}
+        who={bundle.profile.full_name || "Agent"}
+        sub={bundle.profile.company || "Agent Portal"}
+        onTab={(id) => { setTab(id as Tab); setThreadOpen(false); }}
+        onSignOut={async () => { await signOutEverywhere(); router.push("/login"); }}
+      />
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
@@ -649,10 +667,11 @@ function BroadcastCard({ item }: { item: Broadcast }) {
   );
 }
 
-function ThreadPanel({ thread, reply, setReply, onSend, onViewProfile }: { thread?: MessageThread; reply: string; setReply: (value: string) => void; onSend: () => void; onViewProfile: () => void }) {
+function ThreadPanel({ thread, reply, setReply, onSend, onViewProfile, onBack }: { thread?: MessageThread; reply: string; setReply: (value: string) => void; onSend: () => void; onViewProfile: () => void; onBack?: () => void }) {
   if (!thread) return <div style={{ padding: 20, color: "#8C8478" }}>Select a conversation</div>;
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
+      {onBack ? <MessagesBackButton onBack={onBack} /> : null}
       <div style={{ padding: "14px 20px", borderBottom: ".5px solid rgba(0,0,0,.07)", display: "flex", justifyContent: "space-between", gap: 8 }}>
         <div>
           <div style={{ fontWeight: 600 }}>{thread.name}</div>

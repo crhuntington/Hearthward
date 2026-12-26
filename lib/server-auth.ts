@@ -1,12 +1,17 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { createServiceSupabase } from "@/lib/supabase/admin";
 import { getSupabaseAnonKey, getSupabaseUrl, isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Profile } from "@/lib/types";
+
+export type AdminTeamRole = "super_admin" | "cs_rep";
 
 export type AdminAuthSuccess = {
   ok: true;
   user: User;
   profile: Profile;
+  adminRole: AdminTeamRole;
+  isSuperAdmin: boolean;
 };
 
 export type AdminAuthFailure = {
@@ -16,6 +21,10 @@ export type AdminAuthFailure = {
 };
 
 export type AdminAuthResult = AdminAuthSuccess | AdminAuthFailure;
+
+export type RequireAdminOptions = {
+  requireSuperAdmin?: boolean;
+};
 
 function bearerToken(request?: Request): string | null {
   const header = request?.headers.get("authorization") ?? request?.headers.get("Authorization");
@@ -38,7 +47,15 @@ async function clientFromBearer(token: string): Promise<{ user: User; supabase: 
   return { user: data.user, supabase };
 }
 
-export async function requireAdmin(request?: Request): Promise<AdminAuthResult> {
+async function resolveAdminRole(userId: string, userClient: SupabaseClient): Promise<AdminTeamRole> {
+  const service = createServiceSupabase();
+  const reader = service ?? userClient;
+  const { data } = await reader.from("admin_roles").select("role").eq("user_id", userId).maybeSingle();
+  if (data?.role === "cs_rep") return "cs_rep";
+  return "super_admin";
+}
+
+export async function requireAdmin(request?: Request, options?: RequireAdminOptions): Promise<AdminAuthResult> {
   if (!isSupabaseConfigured()) {
     return { ok: false, status: 401, error: "Not signed in." };
   }
@@ -71,5 +88,16 @@ export async function requireAdmin(request?: Request): Promise<AdminAuthResult> 
     return { ok: false, status: 403, error: "Admin access required." };
   }
 
-  return { ok: true, user, profile: typed };
+  if (typed.deleted_at) {
+    return { ok: false, status: 403, error: "Admin access required." };
+  }
+
+  const adminRole = await resolveAdminRole(user.id, supabase);
+  const isSuperAdmin = adminRole === "super_admin";
+
+  if (options?.requireSuperAdmin && !isSuperAdmin) {
+    return { ok: false, status: 403, error: "Super Admin access required." };
+  }
+
+  return { ok: true, user, profile: typed, adminRole, isSuperAdmin };
 }
