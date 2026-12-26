@@ -530,7 +530,7 @@ function MaintTab({
     <div className="tab active" id="tab-maint">
       <div className="phl" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div className="phl-title">Maintenance</div>
-        <button type="button" onClick={() => setManage(true)} style={{ fontSize: 11, fontWeight: 600, color: "#C4694A", background: "rgba(196,105,74,.1)", border: ".5px solid rgba(196,105,74,.3)", borderRadius: 8, padding: "5px 10px" }}>
+        <button type="button" className="maint-manage-btn" onClick={() => setManage(true)} style={{ fontSize: 11, fontWeight: 600, color: "#C4694A", background: "rgba(196,105,74,.1)", border: ".5px solid rgba(196,105,74,.3)", borderRadius: 8, padding: "5px 10px", minHeight: 0 }}>
           ☰ Manage
         </button>
       </div>
